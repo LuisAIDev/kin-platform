@@ -1,6 +1,8 @@
 package com.kinplatform.common.controller;
 
 import com.kinplatform.common.entity.DataDeletionRequest;
+import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.legal.DataDeletionService;
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 public class DataDeletionController {
 
     private final DataDeletionService service;
+    private final UserRepository userRepository;
 
     @PostMapping
     @PreAuthorize("hasRole('PATIENT')")
@@ -65,7 +68,7 @@ public class DataDeletionController {
     }
 
     private UUID extractUserId(Authentication auth) {
-        return UUID.fromString(auth.getName());
+        return AuthenticatedUsers.require(userRepository, auth).getId();
     }
 
     public record DeletionRequestDto(

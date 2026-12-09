@@ -1,5 +1,7 @@
 package com.kinplatform.kin.health.common.controller;
 
+import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.common.dto.CreateUserConsentRequest;
 import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
 import com.kinplatform.kin.health.common.dto.UserConsentResponse;
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class ConsentController {
 
     private final ConsentService consentService;
+    private final UserRepository userRepository;
 
     @PostMapping
     @Operation(summary = "Registrar o actualizar consentimiento", description = "Crea o actualiza un consentimiento del usuario")
@@ -36,7 +39,7 @@ public class ConsentController {
     @GetMapping("/me")
     @Operation(summary = "Listar mis consentimientos", description = "Retorna todos los consentimientos del usuario autenticado")
     public ResponseEntity<List<UserConsentResponse>> getMyConsents() {
-        UUID userId = UUID.fromString(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName());
+        UUID userId = AuthenticatedUsers.require(userRepository, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()).getId();
         List<UserConsentResponse> response = consentService.getUserConsents(userId);
         return ResponseEntity.ok(response);
     }
@@ -44,7 +47,7 @@ public class ConsentController {
     @GetMapping("/me/{consentType}")
     @Operation(summary = "Obtener consentimiento activo", description = "Retorna el consentimiento activo (aceptado y no revocado) por tipo")
     public ResponseEntity<UserConsentResponse> getActiveConsent(@PathVariable String consentType) {
-        UUID userId = UUID.fromString(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName());
+        UUID userId = AuthenticatedUsers.require(userRepository, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()).getId();
         return consentService.getActiveConsent(userId, consentType)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -63,7 +66,7 @@ public class ConsentController {
     @GetMapping("/check/{consentType}")
     @Operation(summary = "Verificar consentimiento activo", description = "Verifica si el usuario tiene un consentimiento activo por tipo")
     public ResponseEntity<Boolean> checkConsent(@PathVariable String consentType) {
-        UUID userId = UUID.fromString(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName());
+        UUID userId = AuthenticatedUsers.require(userRepository, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication()).getId();
         boolean hasConsent = consentService.hasActiveConsent(userId, consentType);
         return ResponseEntity.ok(hasConsent);
     }

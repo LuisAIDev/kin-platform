@@ -1,6 +1,8 @@
 package com.kinplatform.common.controller;
 
 import com.kinplatform.common.entity.DataExportRequest;
+import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.export.DataExportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +23,7 @@ import java.util.UUID;
 public class DataExportController {
 
     private final DataExportService service;
+    private final UserRepository userRepository;
 
     @PostMapping
     @PreAuthorize("hasAnyRole('PATIENT', 'PHYSICIAN', 'IPS_ADMIN')")
@@ -55,6 +58,6 @@ public class DataExportController {
     }
 
     private UUID extractUserId(Authentication auth) {
-        return UUID.fromString(auth.getName());
+        return AuthenticatedUsers.require(userRepository, auth).getId();
     }
 }

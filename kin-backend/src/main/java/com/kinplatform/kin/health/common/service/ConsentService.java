@@ -5,6 +5,7 @@ import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
 import com.kinplatform.kin.health.common.dto.UserConsentResponse;
 import com.kinplatform.kin.health.common.entity.UserConsent;
 import com.kinplatform.kin.health.common.repository.UserConsentRepository;
+import com.kinplatform.common.security.AuthenticatedUsers;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -171,7 +172,9 @@ public class ConsentService {
     }
 
     private UUID getCurrentUserId() {
-        return UUID.fromString(SecurityContextHolder.getContext().getAuthentication().getName());
+        return AuthenticatedUsers
+                .require(userRepository, SecurityContextHolder.getContext().getAuthentication())
+                .getId();
     }
 
     private UserConsentResponse toResponse(UserConsent consent) {

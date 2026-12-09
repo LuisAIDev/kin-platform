@@ -6,7 +6,9 @@ import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
 import com.kinplatform.kin.health.common.dto.UserConsentResponse;
 import com.kinplatform.kin.health.common.service.ConsentService;
 import com.kinplatform.common.GlobalExceptionHandler;
+import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({GlobalExceptionHandler.class})
 class ConsentControllerTest {
 
+    private static final String EMAIL = "patient@kin.test";
+
     @Configuration
     @EnableWebSecurity
     @EnableMethodSecurity
@@ -65,8 +69,16 @@ class ConsentControllerTest {
         userId = UUID.randomUUID();
         consentId = UUID.randomUUID();
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(userId.toString(), null, List.of(() -> "ROLE_PATIENT"))
+                new UsernamePasswordAuthenticationToken(EMAIL, null, List.of(() -> "ROLE_PATIENT"))
         );
+    }
+
+    private void stubAuthenticatedUser() {
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(User.builder()
+                .id(userId)
+                .email(EMAIL)
+                .role(UserRole.PATIENT)
+                .build()));
     }
 
     private CreateUserConsentRequest validRequest() {
@@ -129,6 +141,7 @@ class ConsentControllerTest {
 
     @Test
     void getMyConsents_happyPath_returns200() throws Exception {
+        stubAuthenticatedUser();
         UserConsentResponse c1 = UserConsentResponse.builder()
                 .id(UUID.randomUUID())
                 .userId(userId)
@@ -156,6 +169,7 @@ class ConsentControllerTest {
 
     @Test
     void getActiveConsent_found_returns200() throws Exception {
+        stubAuthenticatedUser();
         UserConsentResponse active = UserConsentResponse.builder()
                 .id(consentId)
                 .userId(userId)
@@ -177,6 +191,7 @@ class ConsentControllerTest {
 
     @Test
     void getActiveConsent_notFound_returns404() throws Exception {
+        stubAuthenticatedUser();
         when(consentService.getActiveConsent(userId, "MARKETING"))
                 .thenReturn(Optional.empty());
 
@@ -215,6 +230,7 @@ class ConsentControllerTest {
 
     @Test
     void checkConsent_happyPath_returns200() throws Exception {
+        stubAuthenticatedUser();
         when(consentService.hasActiveConsent(userId, "HEALTH_DATA"))
                 .thenReturn(true);
 

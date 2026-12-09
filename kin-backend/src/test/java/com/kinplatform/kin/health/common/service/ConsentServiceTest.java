@@ -29,6 +29,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ConsentServiceTest {
 
+    private static final String USER_EMAIL = "patient@kin.test";
+
     @Mock
     private UserConsentRepository userConsentRepository;
 
@@ -44,11 +46,12 @@ class ConsentServiceTest {
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
-        user = User.builder().id(userId).isActive(true).build();
+        user = User.builder().id(userId).email(USER_EMAIL).isActive(true).build();
 
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(userId.toString(), null, List.of())
+                new UsernamePasswordAuthenticationToken(USER_EMAIL, null, List.of())
         );
+        lenient().when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
     }
 
     @Test

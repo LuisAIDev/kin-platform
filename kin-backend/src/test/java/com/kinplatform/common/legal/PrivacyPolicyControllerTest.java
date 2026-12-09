@@ -6,6 +6,9 @@ import com.kinplatform.common.legal.PrivacyPolicyService;
 import com.kinplatform.common.security.JwtAuthenticationFilter;
 import com.kinplatform.common.security.RateLimitingFilter;
 import com.kinplatform.common.security.SubscriptionAccessFilter;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -26,6 +29,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -34,11 +38,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(com.kinplatform.common.config.SecurityConfig.class)
 class PrivacyPolicyControllerTest {
 
+    private static final String PATIENT_EMAIL = "patient@kin.test";
+    private static final String ADMIN_EMAIL = "admin@kin.test";
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockBean
     private PrivacyPolicyService service;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @MockBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -57,6 +67,11 @@ class PrivacyPolicyControllerTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        lenient().when(userRepository.findByEmail(ADMIN_EMAIL)).thenReturn(Optional.of(User.builder()
+                .id(adminId)
+                .email(ADMIN_EMAIL)
+                .role(UserRole.ADMIN)
+                .build()));
         passThrough(jwtAuthenticationFilter);
         passThrough(rateLimitingFilter);
         passThrough(subscriptionAccessFilter);
@@ -146,7 +161,7 @@ class PrivacyPolicyControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "PATIENT")
+    @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void publishNewVersion_patientRole_returns403() throws Exception {
         mockMvc.perform(post("/admin/privacy-policy")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -155,7 +170,7 @@ class PrivacyPolicyControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void publishNewVersion_admin_returns201() throws Exception {
         com.kinplatform.common.legal.PrivacyPolicyVersion newVersion = com.kinplatform.common.legal.PrivacyPolicyVersion.builder()
             .id(UUID.randomUUID())

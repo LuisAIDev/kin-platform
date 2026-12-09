@@ -7,6 +7,9 @@ import com.kinplatform.common.entity.DataDeletionRequest;
 import com.kinplatform.common.security.JwtAuthenticationFilter;
 import com.kinplatform.common.security.RateLimitingFilter;
 import com.kinplatform.common.security.SubscriptionAccessFilter;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.legal.DataDeletionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
@@ -23,10 +26,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -35,11 +40,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(com.kinplatform.common.config.SecurityConfig.class)
 class DataDeletionControllerTest {
 
+    private static final String PATIENT_EMAIL = "patient@kin.test";
+    private static final String ADMIN_EMAIL = "admin@kin.test";
+
     @Autowired
     private MockMvc mockMvc;
 
     @MockBean
     private DataDeletionService service;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @MockBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -59,6 +70,16 @@ class DataDeletionControllerTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        lenient().when(userRepository.findByEmail(PATIENT_EMAIL)).thenReturn(Optional.of(User.builder()
+                .id(userId)
+                .email(PATIENT_EMAIL)
+                .role(UserRole.PATIENT)
+                .build()));
+        lenient().when(userRepository.findByEmail(ADMIN_EMAIL)).thenReturn(Optional.of(User.builder()
+                .id(adminId)
+                .email(ADMIN_EMAIL)
+                .role(UserRole.ADMIN)
+                .build()));
         passThrough(jwtAuthenticationFilter);
         passThrough(rateLimitingFilter);
         passThrough(subscriptionAccessFilter);
@@ -74,7 +95,7 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "11111111-1111-1111-1111-111111111111", roles = "PATIENT")
+    @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void requestDeletion_happyPath_returns201() throws Exception {
         DataDeletionRequest request = DataDeletionRequest.builder()
             .id(requestId)
@@ -105,7 +126,7 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void requestDeletion_adminRole_returns403() throws Exception {
         mockMvc.perform(post("/health/data-deletion")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -114,7 +135,7 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "11111111-1111-1111-1111-111111111111", roles = "PATIENT")
+    @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void getMyRequests_returns200() throws Exception {
         DataDeletionRequest req = DataDeletionRequest.builder()
             .id(requestId)
@@ -139,14 +160,14 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "11111111-1111-1111-1111-111111111111", roles = "PATIENT")
+    @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void getAllRequests_patientRole_returns403() throws Exception {
         mockMvc.perform(get("/health/data-deletion"))
             .andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void getAllRequests_admin_returns200() throws Exception {
         DataDeletionRequest req = DataDeletionRequest.builder()
             .id(requestId)
@@ -163,7 +184,7 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void approveDeletion_admin_returns200() throws Exception {
         DataDeletionRequest approved = DataDeletionRequest.builder()
             .id(requestId)
@@ -181,14 +202,14 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "11111111-1111-1111-1111-111111111111", roles = "PATIENT")
+    @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void approveDeletion_patient_returns403() throws Exception {
         mockMvc.perform(put("/health/data-deletion/{id}/approve", requestId))
             .andExpect(status().isForbidden());
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void rejectDeletion_admin_returns200() throws Exception {
         DataDeletionRequest rejected = DataDeletionRequest.builder()
             .id(requestId)
@@ -208,7 +229,7 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void executeDeletion_withoutConfirm_returns400() throws Exception {
         when(service.executeDeletion(requestId, false))
             .thenThrow(new IllegalArgumentException("Confirmación requerida: confirm=true"));
@@ -220,7 +241,7 @@ class DataDeletionControllerTest {
     }
 
     @Test
-    @WithMockUser(username = "33333333-3333-3333-3333-333333333333", roles = "ADMIN")
+    @WithMockUser(username = ADMIN_EMAIL, roles = "ADMIN")
     void executeDeletion_withConfirm_returns200() throws Exception {
         DataDeletionRequest executed = DataDeletionRequest.builder()
             .id(requestId)

@@ -1,5 +1,7 @@
 package com.kinplatform.common.legal;
 
+import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.UserRepository;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 public class PrivacyPolicyController {
 
     private final PrivacyPolicyService service;
+    private final UserRepository userRepository;
 
     // PUBLIC ENDPOINTS
     @GetMapping("/public/privacy-policy")
@@ -39,7 +42,7 @@ public class PrivacyPolicyController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<com.kinplatform.common.legal.PrivacyPolicyVersion> publishNewVersion(
             Authentication auth, @RequestBody PublishRequestDto dto) {
-        UUID adminId = UUID.fromString(auth.getName());
+        UUID adminId = AuthenticatedUsers.require(userRepository, auth).getId();
         com.kinplatform.common.legal.PrivacyPolicyVersion version =
                 service.publishNewVersion(dto.version(), dto.title(), dto.contentMd(), dto.effectiveDate(), adminId);
         return ResponseEntity.status(201).body(version);
