@@ -90,7 +90,9 @@ adquiere licencia comercial conserva todos los derechos que le otorga la AGPL-3.
 
 Para evaluar una licencia comercial, escriba a:
 
-> **[correo de licencias comerciales — completar antes de publicar este archivo]**
+- **Email:** [lguerragonzalez42@gmail.com](mailto:lguerragonzalez42@gmail.com)
+- **GitHub:** [https://github.com/LuisAIDev](https://github.com/LuisAIDev)
+- **LinkedIn:** [https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244](https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244)
 
 Indique: organización, caso de uso (venta, SaaS, embebido, integración), volumen
 estimado de usuarios/despliegues y si necesita soporte. Se responderá con una propuesta

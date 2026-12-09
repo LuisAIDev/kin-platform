@@ -84,7 +84,9 @@ confundirse con el proyecto mantenido por el Titular.
 
 Para solicitar autorización de uso de la Marca:
 
-> **[correo de contacto de marca — completar antes de publicar este archivo]**
+- **Email:** [lguerragonzalez42@gmail.com](mailto:lguerragonzalez42@gmail.com)
+- **GitHub:** [https://github.com/LuisAIDev](https://github.com/LuisAIDev)
+- **LinkedIn:** [https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244](https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244)
 
 ---
 

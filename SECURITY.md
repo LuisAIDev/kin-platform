@@ -13,8 +13,9 @@ Use uno de estos canales privados:
 
 - **GitHub Security Advisories** (recomendado): pestaña *Security* → *Report a
   vulnerability* en el repositorio.
-- **Correo privado:** **[correo de seguridad — completar antes de publicar este
-  archivo]**
+- **Correo privado:** [lguerragonzalez42@gmail.com](mailto:lguerragonzalez42@gmail.com)
+- **GitHub:** [https://github.com/LuisAIDev](https://github.com/LuisAIDev)
+- **LinkedIn:** [https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244](https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244)
 
 Incluya, si es posible:
 

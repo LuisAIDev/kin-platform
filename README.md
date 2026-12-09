@@ -8,6 +8,8 @@
 
 **🌐 KIN Empresas:** [https://kin-platform.com](https://kin-platform.com) · **🏥 KIN Medical:** [https://kin-platform-medical.com](https://kin-platform-medical.com)
 
+> **KIN Medical is free software for public health, hospitals, and clinics worldwide. Licensed under AGPL-3.0 (or Commercial).**
+
 [![Java](https://img.shields.io/badge/Java-17-ED8B00?style=flat&logo=openjdk&logoColor=white)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-6DB33F?style=flat&logo=spring&logoColor=white)](https://spring.io/projects/spring-boot)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -1864,20 +1866,23 @@ cd kin-frontend && npx playwright test   # E2E sobre el entorno aislado (fronten
 
 ## Propiedad intelectual y acceso técnico
 
-KIN es **software propietario**. El código fuente, la arquitectura, la metodología, la
-documentación original, los diseños y los assets originales están protegidos por los derechos de
-propiedad intelectual aplicables. **Todos los derechos están reservados.**
+KIN Medical es **software libre y de código abierto** distribuido bajo un **modelo de
+licenciamiento dual**. El código fuente, la arquitectura, la metodología, la documentación
+original, los diseños y los assets originales se rigen por la **AGPL-3.0**
+([`LICENSE`](LICENSE)) y, para uso comercial, por [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md).
 
-- El **repositorio fuente se mantiene privado** como medida de protección de la propiedad
-  intelectual y prevención de copia no autorizada.
+- El **repositorio fuente es público** y está disponible en GitHub
+  ([https://github.com/LuisAIDev/kin-platform](https://github.com/LuisAIDev/kin-platform))
+  bajo los términos de la licencia dual (AGPL-3.0 y Comercial).
 - La **plataforma pública** ([kin-platform.com](https://kin-platform.com)) está disponible para
   demostración y evaluación de la arquitectura, capacidades y funcionamiento del producto.
 - Para **procesos técnicos, entrevistas o evaluaciones profesionales**, el titular puede
   proporcionar **acceso controlado al código** cuando sea apropiado.
-- El uso de los componentes propios de KIN se rige exclusivamente por
-  [`LICENSE-PROPRIETARY.md`](LICENSE-PROPRIETARY.md): sin autorización expresa no se permite
-  copiar, redistribuir, modificar, sublicenciar ni explotar comercialmente los componentes de
-  KIN. El nombre **"KIN"** y los signos distintivos no pueden usarse sin autorización.
+- El uso de los componentes propios de KIN se rige por el **modelo de licenciamiento
+  dual**: **AGPL-3.0** para uso open source ([`LICENSE`](LICENSE)) y **licencia comercial**
+  para quienes necesiten cerrar el código ([`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md)).
+  El nombre **"KIN"** y los signos distintivos se rigen por
+  [`TRADEMARK-POLICY.md`](TRADEMARK-POLICY.md).
 - Los **componentes de terceros** se rigen por sus respectivas licencias (atribución en
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
 
@@ -1887,9 +1892,9 @@ No se publican credenciales, secretos, tokens ni variables de entorno en este re
 
 ## Contribuciones
 
-Las contribuciones están sujetas a las condiciones de propiedad intelectual y licenciamiento de
-la plataforma. Consultar [`LICENSE-PROPRIETARY.md`](LICENSE-PROPRIETARY.md) y contactar al
-titular antes de contribuir.
+Las contribuciones están sujetas a las condiciones de propiedad intelectual y licenciamiento
+del modelo dual (AGPL-3.0 y Comercial). Antes de contribuir, consulte [`CLA.md`](CLA.md) y
+[`CONTRIBUTING.md`](CONTRIBUTING.md); toda contribución requiere CLA + DCO.
 
 ---
 
@@ -1915,6 +1920,28 @@ colaboración, evaluación técnica, aprendizaje en equipo y nuevos desafíos.
 - **LinkedIn:** [Luis Orlando Guerra González](https://www.linkedin.com/in/luis-orlando-guerra-gonzalez-49aa30244)
 - **GitHub:** [LuisAIDev](https://github.com/LuisAIDev)
 - **KIN (plataforma):** [https://kin-platform.com](https://kin-platform.com)
+
+---
+
+## Licencia
+
+KIN Medical usa un **modelo de licenciamiento dual**:
+
+- **AGPL-3.0** — para salud pública, hospitales, clínicas, gobiernos, academia y ONG.
+  Uso gratuito con obligaciones copyleft (incluido el §13 para servicios en red).
+- **Licencia comercial** — para proveedores que venden, alojan (SaaS) o embeben KIN sin
+  publicar sus cambios.
+
+Un hospital o clínica que usa KIN para sí mismo **no necesita licencia comercial**: le basta
+cumplir la AGPL-3.0.
+
+Más información:
+
+- [`LICENSE`](LICENSE) — mapa del modelo dual y cómo elegir.
+- [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md) — quién necesita licencia comercial.
+- [`README-LICENSING.md`](README-LICENSING.md) — guía de licenciamiento y gobernanza.
+- [`NOTICE`](NOTICE) — atribución de componentes de terceros.
+- [`TRADEMARK-POLICY.md`](TRADEMARK-POLICY.md) — uso de la marca "KIN".
 
 ---
 
