@@ -1,13 +1,105 @@
-KIN — Proprietary Software
+# KIN Medical — Licenciamiento Dual
 
-KIN es software propietario. Todos los derechos sobre los componentes propios de la
-plataforma (código fuente, arquitectura, documentación original, metodología, diseños,
-assets y materiales originales) están reservados.
+KIN Medical es un proyecto de código abierto con **licenciamiento dual**. Usted puede
+elegir, para cada uso, una de las dos vías descritas a continuación. Ambas vías se
+refieren al **mismo código fuente**; la diferencia está en las obligaciones que usted
+asume al usarlo.
 
-La licencia aplicable a los componentes propios se define en LICENSE-PROPRIETARY.md.
+Titular del copyright de los componentes propios: **Luis Orlando Guerra González**
+(persona natural). Ver más abajo la nota sobre cesión futura.
 
-Los componentes de terceros conservan sus respectivas licencias. La atribución de
-terceros se encuentra en THIRD_PARTY_NOTICES.md.
+---
 
-Para usos distintos de los permitidos por las licencias indicadas, contactar a los
-titulares.
+## Vía A — AGPL-3.0 (gratuita, open source)
+
+Puede usar, estudiar, modificar y distribuir KIN Medical bajo los términos de la
+**GNU Affero General Public License, versión 3 (AGPL-3.0)**.
+
+- El texto íntegro y oficial de la licencia está en [`LICENSE-AGPL`](LICENSE-AGPL).
+- La AGPL-3.0 es una licencia aprobada por la OSI y reconocida como licencia de
+  código abierto.
+- **Punto clave de la AGPL (§13):** si usted ofrece KIN Medical como servicio en red
+  (por ejemplo, un SaaS o un despliegue accesible por usuarios a través de una red),
+  debe ofrecer a esos usuarios el **código fuente completo y correspondiente** de la
+  versión que está ejecutando, incluidos sus cambios, bajo la misma AGPL-3.0.
+
+Esta vía es la recomendada, y **gratuita**, para:
+
+- hospitales públicos y privados, clínicas y centros de salud;
+- gobiernos y entidades públicas;
+- universidades, academia e investigación;
+- organizaciones sin ánimo de lucro (ONG);
+- cualquier persona u organización dispuesta a cumplir la AGPL-3.0.
+
+> **En resumen:** si usted usa KIN Medical para la atención de sus propios pacientes,
+> y publica los cambios que haga al software conforme a la AGPL-3.0, **no paga nada**.
+
+---
+
+## Vía B — Licencia Comercial (pago, para cerrar el código)
+
+Si usted **no quiere** asumir las obligaciones de la AGPL-3.0 —por ejemplo, porque
+quiere integrar KIN Medical en un producto propietario, alojarlo como servicio sin
+publicar sus modificaciones, o embeberlo en una solución que distribuye a terceros—
+puede adquirir una **licencia comercial** del titular.
+
+- Los términos, alcance, precios y condiciones están en
+  [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md).
+- La licencia comercial es una autorización contractual **alternativa** a la AGPL-3.0.
+  Quien la adquiere queda relevado de las obligaciones de la AGPL-3.0 en los términos
+  del contrato.
+
+Esta vía está pensada para:
+
+- proveedores de software que venden, alojan o embeben KIN Medical sin publicar sus
+  cambios;
+- empresas que necesitan integraciones privadas y no pueden liberar su código;
+- cualquier uso que no pueda cumplir con la AGPL-3.0.
+
+> **Importante:** un hospital, clínica, gobierno, universidad u ONG **no necesita**
+> licencia comercial para usar KIN Medical para sí mismo. Le basta cumplir la AGPL-3.0.
+> La licencia comercial es para quien quiera **cerrar** el código o revender el
+> software como servicio propietario.
+
+---
+
+## Cómo elegir
+
+1. Si puede y quiere cumplir la AGPL-3.0, use la **Vía A**. No debe pagar ni pedir
+   permiso.
+2. Si no puede o no quiere cumplir la AGPL-3.0, solicite la **Vía B** escribiendo a
+   los canales indicados en [`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md).
+3. Si tiene dudas sobre cuál aplica a su caso, consulte a su asesor legal o
+   contáctenos **antes** de desplegar.
+
+---
+
+## Componentes de terceros
+
+KIN Medical usa bibliotecas y componentes de terceros que conservan **sus propias
+licencias** y no se ven afectados por este documento. La atribución correspondiente
+está en [`NOTICE`](NOTICE). En particular, algunas dependencias de ejecución usan
+licencias como LGPL o MPL, cuyas condiciones deben respetarse al distribuir binarios.
+
+## Marcas
+
+El nombre **"KIN"** y sus signos distintivos se rigen por
+[`TRADEMARK-POLICY.md`](TRADEMARK-POLICY.md). Ninguna de las dos vías de licencia
+otorga derechos sobre la marca.
+
+---
+
+## Nota sobre versiones anteriores y cesión futura
+
+- Este documento regula las versiones de KIN Medical que se distribuyan **a partir de
+  su publicación**. No revoca retroactivamente licencias concedidas con anterioridad
+  sobre versiones previas.
+- Mientras el titular sea una persona natural (**Luis Orlando Guerra González**), las
+  licencias y contratos se celebran con él. Si en el futuro los derechos se ceden a
+  una fundación o sociedad, la cesión se formalizará por escrito y se reflejará en
+  este archivo, en [`CLA.md`](CLA.md) y en los contratos comerciales aplicables.
+
+---
+
+*Este mapa es un documento de licenciamiento; no sustituye el texto íntegro de la
+AGPL-3.0 (`LICENSE-AGPL`) ni el contrato comercial aplicable.*

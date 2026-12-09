@@ -1,3 +1,19 @@
+> ## ⚠️ DOCUMENTO OBSOLETO
+>
+> **Este archivo se conserva únicamente como referencia histórica. NO rige el uso actual
+> de KIN Medical.**
+>
+> KIN Medical adoptó un **licenciamiento dual**: **AGPL-3.0** ([`LICENSE-AGPL`](LICENSE-AGPL))
+> para uso open source y **licencia comercial** ([`COMMERCIAL-LICENSE.md`](COMMERCIAL-LICENSE.md))
+> para quien necesite cerrar el código. El mapa vigente está en [`LICENSE`](LICENSE).
+>
+> Este documento describe el régimen **propietario anterior** y no debe invocarse para
+> usos nuevos. Se reemplazará formalmente en una fase posterior con aprobación del
+> titular. No se elimina para preservar el historial y las licencias ya concedidas sobre
+> versiones previas.
+
+---
+
 # LICENSE PROPRIETARIA — KIN Platform
 
 > **Software propietario.** No se otorga una licencia open source por este documento.
