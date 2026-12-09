@@ -47,7 +47,8 @@ public class DocumentChatController {
             @RequestBody SendMessageRequest request) {
         User user = AuthenticatedUsers.require(userRepository, authentication);
         DocumentChatService.ChatTurn turn = chatService.sendMessage(
-                user.getId(), documentId, user.getRole() == UserRole.ADMIN, request.content());
+                user.getId(), documentId, user.getRole() == UserRole.ADMIN,
+                request.content(), request.includeFullText());
         log.info("=== DOCUMENT CHAT === document={}, user={}", documentId, user.getId());
         return ResponseEntity.ok(ChatTurnResponse.from(turn));
     }
@@ -71,7 +72,7 @@ public class DocumentChatController {
         return ResponseEntity.noContent().build();
     }
 
-    public record SendMessageRequest(String content) {}
+    public record SendMessageRequest(String content, boolean includeFullText) {}
 
     public record DocumentChatMessageResponse(
             UUID id,

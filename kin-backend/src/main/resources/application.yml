@@ -145,6 +145,16 @@ deepseek:
 # -----------------------------------------------------------
 kin:
   ai:
+    # Kill-switch global de IA. false = ninguna petición sale al proveedor
+    # (triaje/diferencial siguen operativos). Perfil onprem-strict lo apaga.
+    enabled: ${KIN_AI_ENABLED:true}
+    # Tratamiento de PHI antes de construir el prompt.
+    # STRUCTURED_ONLY: los llamadores solo envían datos estructurados.
+    # PSEUDONYMIZE: se envía contexto completo pseudonimizado en el borde.
+    # OFF: sin minimización ni pseudonimización.
+    redaction:
+      enabled: ${KIN_AI_REDACTION_ENABLED:true}
+      mode: ${KIN_AI_REDACTION_MODE:STRUCTURED_ONLY}
     # Gate de costo antes de llamar a DeepSeek (reserva atómica por período).
     cost-control:
       enabled: ${KIN_AI_COST_CONTROL_ENABLED:true}
@@ -247,6 +257,14 @@ kin:
       external-enabled: ${KIN_HEALTH_DIFFERENTIAL_CATALOG_EXTERNAL_ENABLED:false}
       base-url: ${KIN_HEALTH_DIFFERENTIAL_CATALOG_BASE_URL:}
       bundled-resource: ${KIN_HEALTH_DIFFERENTIAL_CATALOG_BUNDLED_RESOURCE:data/differential-catalog.json}
+
+  # -----------------------------------------------------------
+  # Asistencia clínica con IA — resumen, organización de síntomas,
+  # preparación de consulta, explicación y borradores.
+  # -----------------------------------------------------------
+  aiassist:
+    # Master switch del módulo. Con false responde 503 AI_DISABLED.
+    enabled: ${KIN_HEALTH_AIASSIST_ENABLED:true}
 
   # -----------------------------------------------------------
   # Dashboard de Salud del Paciente (ADR-030)

@@ -82,7 +82,8 @@ public class AIAssistController {
 
     @DeleteMapping("/requests/{id}")
     public ResponseEntity<Void> deleteRequest(Authentication authentication, @PathVariable UUID id) {
-        AuthenticatedUsers.require(userRepository, authentication);
+        User user = AuthenticatedUsers.require(userRepository, authentication);
+        assistService.delete(user.getId(), id);
         return ResponseEntity.noContent().build();
     }
 

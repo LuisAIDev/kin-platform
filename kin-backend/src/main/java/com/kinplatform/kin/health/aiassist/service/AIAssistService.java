@@ -1,5 +1,9 @@
 package com.kinplatform.kin.health.aiassist.service;
 
+import com.kinplatform.common.ai.AiDisabledException;
+import com.kinplatform.common.ai.config.AiProperties;
+import com.kinplatform.common.ai.config.RedactionMode;
+import com.kinplatform.kin.health.aiassist.api.AIAssistNotFoundException;
 import com.kinplatform.kin.health.aiassist.config.AIAssistProperties;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistRequest;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistType;
@@ -37,6 +41,7 @@ public class AIAssistService {
     private final AIAssistRepository assistRepository;
     private final AIProviderPort aiProvider;
     private final AIAssistProperties properties;
+    private final AiProperties aiProperties;
     private final RelationshipAccessValidator accessValidator;
     private final AuditService auditService;
     private final TriageConsultationRepository triageRepository;
@@ -48,6 +53,7 @@ public class AIAssistService {
             AIAssistRepository assistRepository,
             AIProviderPort aiProvider,
             AIAssistProperties properties,
+            AiProperties aiProperties,
             RelationshipAccessValidator accessValidator,
             AuditService auditService,
             TriageConsultationRepository triageRepository,
@@ -57,6 +63,7 @@ public class AIAssistService {
         this.assistRepository = assistRepository;
         this.aiProvider = aiProvider;
         this.properties = properties;
+        this.aiProperties = aiProperties;
         this.accessValidator = accessValidator;
         this.auditService = auditService;
         this.triageRepository = triageRepository;
@@ -206,10 +213,37 @@ public class AIAssistService {
                 .orElse(null);
     }
 
+    @Transactional
+    public void delete(UUID userId, UUID requestId) {
+        requireEnabled();
+        AIAssistRequest request = assistRepository.findById(requestId)
+                .orElseThrow(() -> new AIAssistNotFoundException(requestId));
+        boolean ownedByUser = request.userId().equals(userId) || request.patientId().equals(userId);
+        if (!ownedByUser) {
+            throw new AIAssistNotFoundException(requestId);
+        }
+        assistRepository.delete(requestId);
+        auditService.logAccess(
+                userId,
+                AuditAction.DELETE,
+                AuditResourceType.DOCUMENTO,
+                requestId,
+                request.patientId(),
+                Map.of("type", "AI_ASSIST_DELETE"));
+    }
+
     private void requireEnabled() {
+        if (!aiProperties.isEnabled()) {
+            throw new AiDisabledException();
+        }
         if (!properties.isEnabled()) {
             throw new com.kinplatform.kin.health.aiassist.api.AIAssistDisabledException();
         }
+    }
+
+    private boolean structuredOnly() {
+        return aiProperties.getRedaction() != null
+                && aiProperties.getRedaction().getMode() == RedactionMode.STRUCTURED_ONLY;
     }
 
     private String buildSummaryData(
@@ -217,41 +251,61 @@ public class AIAssistService {
             List<FollowUpPlan> plans,
             List<Appointment> appointments,
             List<ClinicalDocument> documents) {
+        boolean structured = structuredOnly();
         StringBuilder sb = new StringBuilder();
         sb.append("### Triajes realizados:\n");
         for (TriageConsultation t : triages) {
-            sb.append("- ").append(t.createdAt()).append(": ");
+            if (!structured) {
+                sb.append("- ").append(t.createdAt()).append(": ");
+            } else {
+                sb.append("- Condiciones: ");
+            }
             sb.append(t.results().stream().map(TriageConditionResult::name).collect(Collectors.joining(", ")));
             sb.append("\n");
         }
         sb.append("\n### Planes de seguimiento:\n");
         for (FollowUpPlan p : plans) {
-            sb.append("- ").append(p.title()).append(" (").append(p.status()).append(")");
+            if (!structured) {
+                sb.append("- ").append(p.title()).append(" (").append(p.status()).append(")");
+            } else {
+                sb.append("- Estado: ").append(p.status());
+            }
             if (p.isActive()) sb.append(" - ACTIVO");
             sb.append("\n");
         }
         sb.append("\n### Citas:\n");
         for (Appointment a : appointments) {
-            sb.append("- ")
-                    .append(a.scheduledAt().toString().substring(0, 16))
-                    .append(" [")
-                    .append(a.status())
-                    .append("]\n");
+            if (!structured) {
+                sb.append("- ")
+                        .append(a.scheduledAt().toString().substring(0, 16))
+                        .append(" [")
+                        .append(a.status())
+                        .append("]\n");
+            } else {
+                sb.append("- Cita [").append(a.status()).append("]\n");
+            }
         }
         sb.append("\n### Documentos compartidos:\n");
         for (ClinicalDocument d : documents) {
-            sb.append("- ").append(d.fileName()).append(" (").append(d.status()).append(")\n");
+            if (!structured) {
+                sb.append("- ").append(d.fileName()).append(" (").append(d.status()).append(")\n");
+            } else {
+                sb.append("- Documento [").append(d.status()).append("]\n");
+            }
         }
         return sb.toString();
     }
 
     private String buildSymptomsData(TriageConsultation consultation) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Sintomas reportados:\n");
-        for (String s : consultation.symptoms()) {
-            sb.append("- ").append(s).append("\n");
+        if (!structuredOnly()) {
+            sb.append("Sintomas reportados:\n");
+            for (String s : consultation.symptoms()) {
+                sb.append("- ").append(s).append("\n");
+            }
+            sb.append("\n");
         }
-        sb.append("\nCondiciones detectadas:\n");
+        sb.append("Condiciones detectadas:\n");
         for (TriageConditionResult r : consultation.results()) {
             sb.append("- ")
                     .append(r.name())
@@ -269,14 +323,23 @@ public class AIAssistService {
     }
 
     private String buildPrepareData(List<TriageConsultation> triages) {
+        boolean structured = structuredOnly();
         StringBuilder sb = new StringBuilder();
         sb.append("Historial de triajes del paciente:\n");
         for (TriageConsultation t : triages) {
-            sb.append("- ")
-                    .append(t.createdAt())
-                    .append(": sintomas [")
-                    .append(String.join(", ", t.symptoms()))
-                    .append("]\n");
+            if (structured) {
+                sb.append("- Condiciones: ")
+                        .append(t.results().stream()
+                                .map(TriageConditionResult::name)
+                                .collect(Collectors.joining(", ")))
+                        .append("\n");
+            } else {
+                sb.append("- ")
+                        .append(t.createdAt())
+                        .append(": sintomas [")
+                        .append(String.join(", ", t.symptoms()))
+                        .append("]\n");
+            }
         }
         return sb.toString();
     }

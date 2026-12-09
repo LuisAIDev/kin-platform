@@ -71,6 +71,12 @@ public class JpaAIAssistRepository implements AIAssistRepository {
         return repository.countByPatientId(patientId);
     }
 
+    @Override
+    @Transactional
+    public void delete(UUID id) {
+        repository.deleteById(id);
+    }
+
     static AIAssistRequest toDomain(AIAssistEntity e) {
         return AIAssistRequest.of(
                 e.getType(), e.getInputData(), e.getResponse(),

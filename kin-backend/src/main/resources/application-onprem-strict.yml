@@ -1,0 +1,10 @@
+# Perfil on-premise estricto: ningún dato sale hacia un proveedor de IA.
+# Activar con SPRING_PROFILES_ACTIVE=onprem-strict.
+# Triaje y diagnóstico diferencial (motores Java deterministas) siguen operativos;
+# los endpoints de IA responden 503 AI_DISABLED.
+kin:
+  ai:
+    enabled: false
+    redaction:
+      enabled: true
+      mode: STRUCTURED_ONLY

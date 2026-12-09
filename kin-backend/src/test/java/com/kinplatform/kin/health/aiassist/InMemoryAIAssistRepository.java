@@ -56,6 +56,11 @@ public class InMemoryAIAssistRepository implements AIAssistRepository {
                 .count();
     }
 
+    @Override
+    public void delete(UUID id) {
+        requests.remove(id);
+    }
+
     public Map<UUID, AIAssistRequest> all() {
         return Map.copyOf(requests);
     }

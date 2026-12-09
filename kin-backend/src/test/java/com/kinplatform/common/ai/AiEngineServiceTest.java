@@ -1,6 +1,9 @@
 package com.kinplatform.common.ai;
 
+import com.kinplatform.common.ai.config.AiProperties;
+import com.kinplatform.common.ai.config.RedactionMode;
 import com.kinplatform.common.ai.provider.ProviderRouter;
+import com.kinplatform.common.ai.redaction.PhiRedactor;
 import com.kinplatform.common.ai.AIRequest;
 import com.kinplatform.common.context.Message;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,8 +18,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,6 +31,7 @@ class AiEngineServiceTest {
     private ProviderRouter providerRouter;
 
     private AiEngineService aiEngineService;
+    private AiProperties properties;
 
     private static final String USER_MSG = "¿Qué opinas de mi proyecto?";
     private static final String SYSTEM_PROMPT = "system prompt resuelto";
@@ -33,7 +39,8 @@ class AiEngineServiceTest {
 
     @BeforeEach
     void setUp() {
-        aiEngineService = new AiEngineService(providerRouter);
+        properties = new AiProperties();
+        aiEngineService = new AiEngineService(providerRouter, properties, new PhiRedactor());
     }
 
     private AIRequest request(List<Message> history) {
@@ -102,6 +109,35 @@ class AiEngineServiceTest {
             .expectNextMatches(s -> s.contains("dificultades temporales"))
             .verifyComplete();
         verify(providerRouter).routeStream(history, USER_MSG, SYSTEM_PROMPT);
+    }
+
+    @Test
+    void respond_cuandoIAglobalDeshabilitada_lanzaYNoLlamaProvider() {
+        properties.setEnabled(false);
+
+        assertThrows(AiDisabledException.class,
+                () -> aiEngineService.respond(request(List.of())));
+        verifyNoInteractions(providerRouter);
+    }
+
+    @Test
+    void respondStream_cuandoIAglobalDeshabilitada_lanza() {
+        properties.setEnabled(false);
+
+        assertThrows(AiDisabledException.class,
+                () -> aiEngineService.respondStream(request(List.of())));
+        verifyNoInteractions(providerRouter);
+    }
+
+    @Test
+    void respond_enModoPseudonimiza_redactaAntesDeEnviar() {
+        properties.getRedaction().setMode(RedactionMode.PSEUDONYMIZE);
+        when(providerRouter.routeBlocking(anyList(), anyString(), anyString())).thenReturn(AI_RESP);
+
+        var req = new AIRequest(List.of(), "Contacto juan.perez@example.com", SYSTEM_PROMPT);
+        aiEngineService.respond(req);
+
+        verify(providerRouter).routeBlocking(anyList(), eq("Contacto [[EMAIL]]"), eq(SYSTEM_PROMPT));
     }
 }
 

@@ -1,10 +1,13 @@
 package com.kinplatform.kin.health.aiassist.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.kinplatform.common.ai.config.AiProperties;
 import com.kinplatform.kin.health.aiassist.InMemoryAIAssistRepository;
+import com.kinplatform.kin.health.aiassist.api.AIAssistNotFoundException;
 import com.kinplatform.kin.health.aiassist.config.AIAssistProperties;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistRequest;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistType;
@@ -16,6 +19,11 @@ import com.kinplatform.kin.health.physician.access.RelationshipAccessValidator;
 import com.kinplatform.kin.health.physician.access.RelationshipNotActiveException;
 import com.kinplatform.kin.health.telemedicine.InMemoryTelemedicineRepositories;
 import com.kinplatform.kin.health.triage.InMemoryTriageConsultationRepository;
+import com.kinplatform.kin.health.triage.domain.Severity;
+import com.kinplatform.kin.health.triage.domain.TriageConditionResult;
+import com.kinplatform.kin.health.triage.domain.TriageConsultation;
+import com.kinplatform.kin.health.triage.domain.Urgency;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,12 +40,16 @@ class AIAssistServiceTest {
     private static final UUID OTHER_PATIENT = UUID.randomUUID();
 
     private InMemoryAIAssistRepository assistRepository;
+    private InMemoryTriageConsultationRepository triageRepository;
+    private CapturingAIProvider aiProvider;
     private AIAssistService service;
     private AIAssistProperties properties;
 
     @BeforeEach
     void setUp() {
         assistRepository = new InMemoryAIAssistRepository();
+        triageRepository = new InMemoryTriageConsultationRepository();
+        aiProvider = new CapturingAIProvider();
         properties = new AIAssistProperties();
         properties.setEnabled(true);
 
@@ -46,12 +58,13 @@ class AIAssistServiceTest {
 
         service = new AIAssistService(
                 assistRepository,
-                stubAIProvider,
+                aiProvider,
                 properties,
+                new AiProperties(),
                 new RelationshipAccessValidator(physicians.patientRepository()),
                 new com.kinplatform.common.audit.api.AuditService(null, null, null,
                         disabledAuditProps()),
-                new InMemoryTriageConsultationRepository(),
+                triageRepository,
                 new InMemoryFollowUpRepositories().planRepository(),
                 new InMemoryTelemedicineRepositories().appointmentRepository(),
                 new InMemoryClinicalDocumentRepository());
@@ -131,16 +144,65 @@ class AIAssistServiceTest {
         assertTrue(myHistory.isEmpty());
     }
 
-    private static final AIProviderPort stubAIProvider = new AIProviderPort() {
+    @Test
+    void organizeSymptoms_enModoEstructurado_noEnviaTextoCrudoNiIdentificadores() {
+        UUID triageId = UUID.randomUUID();
+        triageRepository.save(TriageConsultation.of(
+                triageId,
+                PATIENT,
+                List.of("Juan Perez tiene fiebre y tos"),
+                List.of(new TriageConditionResult(
+                        UUID.randomUUID(), "Gripe", "Cuadro respiratorio", 0.82,
+                        Severity.MODERADO, Urgency.BAJA, "", List.of())),
+                OffsetDateTime.now()));
+
+        service.organizeSymptoms(PATIENT, triageId);
+
+        String prompt = aiProvider.lastPrompt();
+        assertTrue(prompt.contains("Gripe"));
+        assertFalse(prompt.contains("Juan Perez"));
+        assertFalse(prompt.contains("fiebre y tos"));
+    }
+
+    @Test
+    void delete_propietario_eliminaRegistro() {
+        AIAssistRequest request = AIAssistRequest.of(
+                AIAssistType.SUMMARY, "datos", "resumen", PHYSICIAN, PATIENT, "test");
+        assistRepository.save(request);
+
+        service.delete(PHYSICIAN, request.id());
+
+        assertTrue(assistRepository.findById(request.id()).isEmpty());
+    }
+
+    @Test
+    void delete_ajeno_lanza_noEncontradoYNoElimina() {
+        AIAssistRequest request = AIAssistRequest.of(
+                AIAssistType.SUMMARY, "datos", "resumen", OTHER_PATIENT, OTHER_PATIENT, "test");
+        assistRepository.save(request);
+
+        assertThrows(AIAssistNotFoundException.class, () -> service.delete(PHYSICIAN, request.id()));
+        assertTrue(assistRepository.findById(request.id()).isPresent());
+    }
+
+    private static final class CapturingAIProvider implements AIProviderPort {
+
+        private String lastPrompt;
+
         @Override
         public String generate(String prompt) {
+            this.lastPrompt = prompt;
             return "respuesta IA de prueba";
         }
 
         @Override
         public String generate(String prompt, int maxTokens, double temperature) {
-            return "respuesta IA de prueba";
+            return generate(prompt);
         }
-    };
+
+        String lastPrompt() {
+            return lastPrompt;
+        }
+    }
 }
 

@@ -19,4 +19,6 @@ public interface AIAssistRepository {
     List<AIAssistRequest> findByPatientIdAndType(UUID patientId, AIAssistType type);
 
     long countByPatientId(UUID patientId);
+
+    void delete(UUID id);
 }

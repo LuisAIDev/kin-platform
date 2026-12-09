@@ -1,6 +1,7 @@
 package com.kinplatform.kin.health.documents.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 
 import com.kinplatform.common.ai.AIRequest;
 import com.kinplatform.common.ai.AIResponder;
+import com.kinplatform.common.ai.config.AiProperties;
 import com.kinplatform.common.audit.api.AuditService;
 import com.kinplatform.common.audit.domain.AuditAction;
 import com.kinplatform.kin.health.documents.config.DocumentProperties;
@@ -22,6 +24,7 @@ import com.kinplatform.kin.health.documents.domain.DocumentChatMessage;
 import com.kinplatform.kin.health.documents.domain.DocumentChatRole;
 import com.kinplatform.kin.health.documents.domain.DocumentStatus;
 import com.kinplatform.kin.health.documents.port.DocumentChatRepository;
+import com.kinplatform.kin.health.common.service.ConsentService;
 import com.kinplatform.kin.health.verification.WhoVerificationService;
 import com.kinplatform.kin.health.verification.domain.ClinicalVerification;
 import com.kinplatform.kin.health.verification.domain.VerificationStatus;
@@ -54,6 +57,8 @@ class DocumentChatServiceTest {
     private AIResponder aiResponder;
     @Mock
     private AuditService auditService;
+    @Mock
+    private ConsentService consentService;
 
     private DocumentChatService service;
 
@@ -61,7 +66,8 @@ class DocumentChatServiceTest {
     void setUp() {
         service = new DocumentChatService(
                 chatRepository, documentService, whoVerificationService,
-                aiResponder, auditService, new DocumentProperties());
+                aiResponder, auditService, new DocumentProperties(),
+                new AiProperties(), consentService);
         lenient().when(chatRepository.save(any(DocumentChatMessage.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(whoVerificationService.promptSection(any()))
@@ -76,23 +82,19 @@ class DocumentChatServiceTest {
     }
 
     @Test
-    void sendMessage_conTexto_persisteTurnoYEnviaPromtConVerificacion() {
+    void sendMessage_porDefecto_soloEstructurado_omiteTextoYNombreDeArchivo() {
         when(documentService.requireAccessibleDocument(DOCUMENT_ID, USER, false)).thenReturn(document("Glucosa 110"));
         when(documentService.ensureExtractedText(any())).thenReturn("Glucosa en ayunas 110 mg/dL");
         when(whoVerificationService.verifyDocumentContext(any(), any()))
-                .thenReturn(new ClinicalVerification(
-                        VerificationStatus.VERIFIED,
-                        List.of(new com.kinplatform.kin.health.verification.domain.DiagnosticMatch(
-                                "5B75", "Diabetes", "glucosa", "2024-01")),
-                        List.of(),
-                        "verificado"));
+                .thenReturn(verified());
         var captor = org.mockito.ArgumentCaptor.forClass(AIRequest.class);
         when(aiResponder.respond(captor.capture())).thenReturn("Tu glucosa está en 110 mg/dL...");
 
         DocumentChatService.ChatTurn turn = service.sendMessage(USER, DOCUMENT_ID, false, "¿qué significa?");
 
         AIRequest request = captor.getValue();
-        assertTrue(request.systemPrompt().contains("laboratorio.pdf"));
+        assertFalse(request.systemPrompt().contains("laboratorio.pdf"));
+        assertFalse(request.systemPrompt().contains("Glucosa en ayunas 110 mg/dL"));
         assertTrue(request.systemPrompt().contains("VERIFICACIÓN CLÍNICA"));
         assertEquals("¿qué significa?", request.userMessage());
         assertEquals(DocumentChatRole.USER, turn.userMessage().role());
@@ -101,6 +103,42 @@ class DocumentChatServiceTest {
         verify(chatRepository, times(2)).save(any(DocumentChatMessage.class));
         verify(auditService).logAccess(eq(USER), eq(AuditAction.AI_ANALYZE_DOCUMENT), any(), eq(DOCUMENT_ID),
                 eq(USER), any());
+    }
+
+    @Test
+    void sendMessage_conOptInYConsentimiento_enviaTextoCompletoYNombre() {
+        when(documentService.requireAccessibleDocument(DOCUMENT_ID, USER, false)).thenReturn(document("Glucosa 110"));
+        when(documentService.ensureExtractedText(any())).thenReturn("Glucosa en ayunas 110 mg/dL");
+        when(consentService.hasActiveConsent(USER, "HEALTH_DATA")).thenReturn(true);
+        when(whoVerificationService.verifyDocumentContext(any(), any())).thenReturn(verified());
+        var captor = org.mockito.ArgumentCaptor.forClass(AIRequest.class);
+        when(aiResponder.respond(captor.capture())).thenReturn("ok");
+
+        service.sendMessage(USER, DOCUMENT_ID, false, "¿qué significa?", true);
+
+        AIRequest request = captor.getValue();
+        assertTrue(request.systemPrompt().contains("laboratorio.pdf"));
+        assertTrue(request.systemPrompt().contains("Glucosa en ayunas 110 mg/dL"));
+    }
+
+    @Test
+    void sendMessage_conOptInSinConsentimiento_lanzaYNoLlamaIA() {
+        when(documentService.requireAccessibleDocument(DOCUMENT_ID, USER, false)).thenReturn(document("texto"));
+        when(documentService.ensureExtractedText(any())).thenReturn("texto clinico");
+        when(consentService.hasActiveConsent(USER, "HEALTH_DATA")).thenReturn(false);
+
+        assertThrows(DocumentFullTextConsentRequiredException.class,
+                () -> service.sendMessage(USER, DOCUMENT_ID, false, "hola", true));
+        verify(aiResponder, never()).respond(any(AIRequest.class));
+    }
+
+    private static ClinicalVerification verified() {
+        return new ClinicalVerification(
+                VerificationStatus.VERIFIED,
+                List.of(new com.kinplatform.kin.health.verification.domain.DiagnosticMatch(
+                        "5B75", "Diabetes", "glucosa", "2024-01")),
+                List.of(),
+                "verificado");
     }
 
     @Test
