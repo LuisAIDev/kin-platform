@@ -37,27 +37,26 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins:http://localhost:3000}")
     private String allowedOrigins;
 
-/**
- * Orígenes de frontend que nunca se pierden, incluso si ALLOWED_ORIGINS
- * está definido sin incluirlos. KIN Platform utiliza el dominio propio:
- * https://www.kin-platform-medical.com y https://kin-platform.com.
- * No se permite *.vercel.app genérico (riesgo de acceso no autorizado).
- */
+    /**
+     * Orígenes de frontend que nunca se pierden, incluso si ALLOWED_ORIGINS
+     * está definido sin incluirlos. KIN Platform utiliza el dominio propio:
+     * https://www.kin-platform-medical.com y https://kin-platform.com.
+     * No se permite *.vercel.app genérico (riesgo de acceso no autorizado).
+     */
     private static final List<String> GUARANTEED_ORIGINS = List.of(
-        "https://www.kin-platform-medical.com",
-        "https://kin-platform-medical.com",
-        "https://kin-platform.com",
-        "https://www.kin-platform.com",
-        "https://kin-frontend-medical.vercel.app",
-        "https://kin-frontend.vercel.app"
-    );
+            "https://www.kin-platform-medical.com",
+            "https://kin-platform-medical.com",
+            "https://kin-platform.com",
+            "https://www.kin-platform.com",
+            "https://kin-frontend-medical.vercel.app",
+            "https://kin-frontend.vercel.app");
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-.authorizeHttpRequests(auth -> auth.requestMatchers("/auth/**")
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/auth/**")
                         .permitAll()
                         .requestMatchers("/pricing-plans/**")
                         .permitAll()
@@ -188,7 +187,8 @@ public class SecurityConfig {
                         .requestMatchers("/institutional/facturacion/**")
                         .hasAnyRole("IPS_FACTURADOR", "IPS_ADMIN", "ADMIN")
                         .requestMatchers("/institutional/**")
-                        .hasAnyRole("IPS_ADMIN", "IPS_MEDICO", "IPS_ENFERMERA", "IPS_FACTURADOR", "IPS_AUDITOR", "ADMIN")
+                        .hasAnyRole(
+                                "IPS_ADMIN", "IPS_MEDICO", "IPS_ENFERMERA", "IPS_FACTURADOR", "IPS_AUDITOR", "ADMIN")
                         .requestMatchers("/error")
                         .permitAll()
                         .requestMatchers("/test/**")

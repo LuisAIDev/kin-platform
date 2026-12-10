@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +14,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class MailDiagnosticControllerTest {
@@ -25,7 +25,7 @@ class MailDiagnosticControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new MailDiagnosticController(mailDiagnosticService))
+        mockMvc = MockMvcSupport.standalone(new MailDiagnosticController(mailDiagnosticService))
                 .build();
     }
 
@@ -71,4 +71,3 @@ class MailDiagnosticControllerTest {
                 .andExpect(jsonPath("$.connectionError").value("Connection refused"));
     }
 }
-

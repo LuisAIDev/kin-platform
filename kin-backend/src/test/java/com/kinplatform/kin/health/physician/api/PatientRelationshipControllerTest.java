@@ -8,10 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.kinplatform.kin.health.physician.domain.PhysicianPatientAssignment;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.kin.health.physician.domain.PhysicianPatientAssignment;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +27,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test de los endpoints del paciente para gestionar relaciones con médicos
@@ -63,8 +63,7 @@ class PatientRelationshipControllerTest {
                         .email(PATIENT_EMAIL)
                         .role(UserRole.PATIENT)
                         .build()));
-        mockMvc = MockMvcBuilders.standaloneSetup(
-                        new PatientRelationshipController(relationshipService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new PatientRelationshipController(relationshipService, userRepository))
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
                         .with(request -> {
@@ -174,4 +173,3 @@ class PatientRelationshipControllerTest {
         mockMvc.perform(get("/health/patient/relationships/pending")).andExpect(status().isOk());
     }
 }
-

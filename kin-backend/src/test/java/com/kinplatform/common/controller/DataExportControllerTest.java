@@ -1,5 +1,12 @@
 package com.kinplatform.common.controller;
 
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kinplatform.common.entity.DataExportRequest;
 import com.kinplatform.common.security.JwtAuthenticationFilter;
@@ -12,6 +19,10 @@ import com.kinplatform.kin.health.export.DataExportService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,18 +32,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = DataExportController.class)
 @Import(com.kinplatform.common.config.SecurityConfig.class)
@@ -66,11 +65,13 @@ class DataExportControllerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        lenient().when(userRepository.findByEmail(PATIENT_EMAIL)).thenReturn(Optional.of(User.builder()
-                .id(userId)
-                .email(PATIENT_EMAIL)
-                .role(UserRole.PATIENT)
-                .build()));
+        lenient()
+                .when(userRepository.findByEmail(PATIENT_EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(userId)
+                        .email(PATIENT_EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
         passThrough(jwtAuthenticationFilter);
         passThrough(rateLimitingFilter);
         passThrough(subscriptionAccessFilter);
@@ -78,94 +79,93 @@ class DataExportControllerTest {
 
     private void passThrough(jakarta.servlet.Filter filter) throws Exception {
         doAnswer(invocation -> {
-            FilterChain chain = invocation.getArgument(2, FilterChain.class);
-            chain.doFilter(invocation.getArgument(0, ServletRequest.class),
-                    invocation.getArgument(1, ServletResponse.class));
-            return null;
-        }).when(filter).doFilter(any(), any(), any());
+                    FilterChain chain = invocation.getArgument(2, FilterChain.class);
+                    chain.doFilter(
+                            invocation.getArgument(0, ServletRequest.class),
+                            invocation.getArgument(1, ServletResponse.class));
+                    return null;
+                })
+                .when(filter)
+                .doFilter(any(), any(), any());
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void requestExport_happyPath_returns202() throws Exception {
         DataExportRequest request = DataExportRequest.builder()
-            .id(requestId)
-            .userId(userId)
-            .status("PENDING")
-            .requestedAt(Instant.now())
-            .build();
+                .id(requestId)
+                .userId(userId)
+                .status("PENDING")
+                .requestedAt(Instant.now())
+                .build();
         when(service.requestExport(userId)).thenReturn(request);
 
         mockMvc.perform(post("/health/data-export"))
-            .andExpect(status().isAccepted())
-            .andExpect(jsonPath("$.id").value(requestId.toString()))
-            .andExpect(jsonPath("$.userId").value(userId.toString()))
-            .andExpect(jsonPath("$.status").value("PENDING"));
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value(requestId.toString()))
+                .andExpect(jsonPath("$.userId").value(userId.toString()))
+                .andExpect(jsonPath("$.status").value("PENDING"));
     }
 
     @Test
     void requestExport_noAuth_returns403() throws Exception {
         // CSRF filter blocks unauthenticated POST with 403 (Access Denied)
-        mockMvc.perform(post("/health/data-export"))
-            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/health/data-export")).andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "ANONYMOUS")
     void requestExport_wrongRole_returns403() throws Exception {
-        mockMvc.perform(post("/health/data-export"))
-            .andExpect(status().isForbidden());
+        mockMvc.perform(post("/health/data-export")).andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void listExports_returns200() throws Exception {
         DataExportRequest req1 = DataExportRequest.builder()
-            .id(requestId)
-            .userId(userId)
-            .status("COMPLETED")
-            .requestedAt(Instant.now().minusSeconds(10))
-            .build();
+                .id(requestId)
+                .userId(userId)
+                .status("COMPLETED")
+                .requestedAt(Instant.now().minusSeconds(10))
+                .build();
         DataExportRequest req2 = DataExportRequest.builder()
-            .id(UUID.randomUUID())
-            .userId(userId)
-            .status("PENDING")
-            .requestedAt(Instant.now())
-            .build();
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .status("PENDING")
+                .requestedAt(Instant.now())
+                .build();
         when(service.getExportsByUser(userId)).thenReturn(List.of(req1, req2));
 
         mockMvc.perform(get("/health/data-export"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(2))
-            .andExpect(jsonPath("$[0].id").value(requestId.toString()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(requestId.toString()));
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void getStatus_ownRequest_returns200() throws Exception {
         DataExportRequest request = DataExportRequest.builder()
-            .id(requestId)
-            .userId(userId)
-            .status("COMPLETED")
-            .requestedAt(Instant.now().minusSeconds(10))
-            .completedAt(Instant.now())
-            .build();
+                .id(requestId)
+                .userId(userId)
+                .status("COMPLETED")
+                .requestedAt(Instant.now().minusSeconds(10))
+                .completedAt(Instant.now())
+                .build();
         when(service.getExportStatus(requestId, userId)).thenReturn(request);
 
         mockMvc.perform(get("/health/data-export/{id}/status", requestId))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.id").value(requestId.toString()))
-            .andExpect(jsonPath("$.status").value("COMPLETED"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(requestId.toString()))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void getStatus_otherUserRequest_returns403() throws Exception {
-        when(service.getExportStatus(requestId, userId))
-            .thenThrow(new SecurityException("No autorizado"));
+        when(service.getExportStatus(requestId, userId)).thenThrow(new SecurityException("No autorizado"));
 
-        mockMvc.perform(get("/health/data-export/{id}/status", requestId))
-            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/health/data-export/{id}/status", requestId)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -175,49 +175,42 @@ class DataExportControllerTest {
         when(service.downloadExport(requestId, userId)).thenReturn(zipBytes);
 
         mockMvc.perform(get("/health/data-export/{id}/download", requestId))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", "attachment; filename=\"data-export-" + requestId + ".zip\""))
-            .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
-            .andExpect(content().bytes(zipBytes));
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                                "Content-Disposition", "attachment; filename=\"data-export-" + requestId + ".zip\""))
+                .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
+                .andExpect(content().bytes(zipBytes));
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void download_otherUserRequest_returns403() throws Exception {
-        when(service.downloadExport(requestId, userId))
-            .thenThrow(new SecurityException("No autorizado"));
+        when(service.downloadExport(requestId, userId)).thenThrow(new SecurityException("No autorizado"));
 
-        mockMvc.perform(get("/health/data-export/{id}/download", requestId))
-            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/health/data-export/{id}/download", requestId)).andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void download_nonExistent_returns404() throws Exception {
-        when(service.downloadExport(requestId, userId))
-            .thenThrow(new IllegalArgumentException("Export no encontrado"));
+        when(service.downloadExport(requestId, userId)).thenThrow(new IllegalArgumentException("Export no encontrado"));
 
-        mockMvc.perform(get("/health/data-export/{id}/download", requestId))
-            .andExpect(status().isNotFound());
+        mockMvc.perform(get("/health/data-export/{id}/download", requestId)).andExpect(status().isNotFound());
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void download_pending_returns400() throws Exception {
-        when(service.downloadExport(requestId, userId))
-            .thenThrow(new IllegalStateException("Export no completado"));
+        when(service.downloadExport(requestId, userId)).thenThrow(new IllegalStateException("Export no completado"));
 
-        mockMvc.perform(get("/health/data-export/{id}/download", requestId))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/health/data-export/{id}/download", requestId)).andExpect(status().isBadRequest());
     }
 
     @Test
     @WithMockUser(username = PATIENT_EMAIL, roles = "PATIENT")
     void download_expired_returns400() throws Exception {
-        when(service.downloadExport(requestId, userId))
-            .thenThrow(new IllegalStateException("Export expirado"));
+        when(service.downloadExport(requestId, userId)).thenThrow(new IllegalStateException("Export expirado"));
 
-        mockMvc.perform(get("/health/data-export/{id}/download", requestId))
-            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/health/data-export/{id}/download", requestId)).andExpect(status().isBadRequest());
     }
 }

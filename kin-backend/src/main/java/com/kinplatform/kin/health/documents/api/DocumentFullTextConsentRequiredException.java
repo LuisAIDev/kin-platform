@@ -10,7 +10,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class DocumentFullTextConsentRequiredException extends ResponseStatusException {
 
     public DocumentFullTextConsentRequiredException() {
-        super(HttpStatus.FORBIDDEN,
+        super(
+                HttpStatus.FORBIDDEN,
                 "El analisis del texto completo requiere consentimiento explicito del paciente (HEALTH_DATA)");
     }
 }

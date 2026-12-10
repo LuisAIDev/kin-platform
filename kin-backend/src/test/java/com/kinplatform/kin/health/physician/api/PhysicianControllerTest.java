@@ -11,6 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.physician.domain.ClinicalAlert;
 import com.kinplatform.kin.health.physician.domain.PatientSummary;
 import com.kinplatform.kin.health.physician.domain.PhysicianPatientAssignment;
@@ -19,9 +22,7 @@ import com.kinplatform.kin.health.triage.domain.Severity;
 import com.kinplatform.kin.health.triage.domain.TriageConditionResult;
 import com.kinplatform.kin.health.triage.domain.TriageConsultation;
 import com.kinplatform.kin.health.triage.domain.Urgency;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -38,7 +39,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test del endpoint REST del portal de médicos con MockMvc (ADR-031 + V30).
@@ -79,7 +79,7 @@ class PhysicianControllerTest {
                 .build();
         lenient().when(authentication.getName()).thenReturn(EMAIL);
         lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        mockMvc = MockMvcBuilders.standaloneSetup(new PhysicianController(
+        mockMvc = MockMvcSupport.standalone(new PhysicianController(
                         physicianService, relationshipService, userRepository, applicationService))
                 .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
@@ -150,8 +150,7 @@ class PhysicianControllerTest {
     void patients_conStatusActive_deberiaDevolverSoloActive() throws Exception {
         when(physicianService.listPatients(eq(PHYSICIAN), eq(RelationshipStatus.ACTIVE), any()))
                 .thenReturn(new PageImpl<>(
-                        List.of(PatientSummary.active(
-                                PATIENT, "Activo", List.of(), List.of(), List.of(), 0, null, 0)),
+                        List.of(PatientSummary.active(PATIENT, "Activo", List.of(), List.of(), List.of(), 0, null, 0)),
                         PageRequest.of(0, 10),
                         1));
 
@@ -333,4 +332,3 @@ class PhysicianControllerTest {
                 .andExpect(jsonPath("$.status").value("ACKNOWLEDGED"));
     }
 }
-

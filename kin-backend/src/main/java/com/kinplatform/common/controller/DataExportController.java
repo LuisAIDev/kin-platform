@@ -4,6 +4,9 @@ import com.kinplatform.common.entity.DataExportRequest;
 import com.kinplatform.common.security.AuthenticatedUsers;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.export.DataExportService;
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -12,10 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
-
-import java.io.IOException;
-import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/health/data-export")
@@ -52,9 +51,9 @@ public class DataExportController {
         UUID userId = extractUserId(auth);
         byte[] bytes = service.downloadExport(id, userId);
         return ResponseEntity.ok()
-            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"data-export-" + id + ".zip\"")
-            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-            .body(bytes);
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"data-export-" + id + ".zip\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(bytes);
     }
 
     private UUID extractUserId(Authentication auth) {

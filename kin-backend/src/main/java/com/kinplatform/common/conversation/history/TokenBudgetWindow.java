@@ -1,8 +1,6 @@
 package com.kinplatform.common.conversation.history;
 
 import com.kinplatform.common.context.Message;
-
-import java.util.ArrayList;
 import java.util.List;
 
 /**

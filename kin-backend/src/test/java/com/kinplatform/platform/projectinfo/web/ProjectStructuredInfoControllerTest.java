@@ -9,11 +9,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.platform.projectinfo.ProjectStructuredInfoService;
 import com.kinplatform.platform.projectinfo.StructuredInfoSourceType;
 import com.kinplatform.platform.projectinfo.dto.StructuredInfoResponse;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -23,14 +24,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class ProjectStructuredInfoControllerTest {
 
     private final ProjectStructuredInfoService infoService = mock(ProjectStructuredInfoService.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final Authentication auth = mock(Authentication.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
+    private final MockMvc mockMvc = MockMvcSupport.standalone(
                     new ProjectStructuredInfoController(infoService, userRepository))
             .build();
 
@@ -112,6 +112,3 @@ class ProjectStructuredInfoControllerTest {
                 .andExpect(jsonPath("$.sourceDocument").value("documento.pdf"));
     }
 }
-
-
-

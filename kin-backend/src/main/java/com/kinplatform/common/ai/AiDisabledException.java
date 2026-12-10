@@ -10,7 +10,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class AiDisabledException extends ResponseStatusException {
 
     public AiDisabledException() {
-        super(HttpStatus.SERVICE_UNAVAILABLE,
-                "La IA esta deshabilitada en esta instalacion (kin.ai.enabled=false)");
+        super(HttpStatus.SERVICE_UNAVAILABLE, "La IA esta deshabilitada en esta instalacion (kin.ai.enabled=false)");
     }
 }

@@ -13,6 +13,7 @@ import com.kinplatform.common.auth.dto.AuthResponse;
 import com.kinplatform.common.auth.dto.UserDTO;
 import com.kinplatform.common.auth.password.PasswordResetService;
 import com.kinplatform.common.auth.verification.VerifyEmailOutcome;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class AuthControllerTest {
@@ -36,7 +36,7 @@ class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService))
+        mockMvc = MockMvcSupport.standalone(new AuthController(authService, passwordResetService))
                 .build();
     }
 
@@ -341,5 +341,3 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest());
     }
 }
-
-

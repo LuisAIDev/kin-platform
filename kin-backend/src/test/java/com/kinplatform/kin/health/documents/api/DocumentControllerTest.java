@@ -12,11 +12,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kinplatform.common.GlobalExceptionHandler;
-import com.kinplatform.kin.health.documents.domain.ClinicalDocument;
-import com.kinplatform.kin.health.documents.domain.DocumentStatus;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.kin.health.documents.domain.ClinicalDocument;
+import com.kinplatform.kin.health.documents.domain.DocumentStatus;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +33,6 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test de los endpoints REST de documentos clínicos (ADR-036) con MockMvc.
@@ -60,13 +60,21 @@ class DocumentControllerTest {
     @BeforeEach
     void setUp() {
         lenient().when(authentication.getName()).thenReturn(PHYSICIAN_EMAIL);
-        lenient().when(userRepository.findByEmail(PHYSICIAN_EMAIL))
+        lenient()
+                .when(userRepository.findByEmail(PHYSICIAN_EMAIL))
                 .thenReturn(Optional.of(User.builder()
-                        .id(PHYSICIAN).email(PHYSICIAN_EMAIL).role(UserRole.PHYSICIAN).build()));
-        lenient().when(userRepository.findByEmail(PATIENT_EMAIL))
+                        .id(PHYSICIAN)
+                        .email(PHYSICIAN_EMAIL)
+                        .role(UserRole.PHYSICIAN)
+                        .build()));
+        lenient()
+                .when(userRepository.findByEmail(PATIENT_EMAIL))
                 .thenReturn(Optional.of(User.builder()
-                        .id(PATIENT).email(PATIENT_EMAIL).role(UserRole.PATIENT).build()));
-        mockMvc = MockMvcBuilders.standaloneSetup(new DocumentController(documentService, userRepository))
+                        .id(PATIENT)
+                        .email(PATIENT_EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
+        mockMvc = MockMvcSupport.standalone(new DocumentController(documentService, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
@@ -79,18 +87,27 @@ class DocumentControllerTest {
 
     private static ClinicalDocument document() {
         return ClinicalDocument.of(
-                UUID.randomUUID(), "resultado.pdf", 10, "application/pdf", "key",
-                PHYSICIAN, PATIENT, PHYSICIAN, "Resultado", DocumentStatus.ACTIVE,
-                OffsetDateTime.now(), OffsetDateTime.now());
+                UUID.randomUUID(),
+                "resultado.pdf",
+                10,
+                "application/pdf",
+                "key",
+                PHYSICIAN,
+                PATIENT,
+                PHYSICIAN,
+                "Resultado",
+                DocumentStatus.ACTIVE,
+                OffsetDateTime.now(),
+                OffsetDateTime.now());
     }
 
     @Test
     void upload_deberiaSubirDocumento() throws Exception {
-        when(documentService.uploadDocument(eq(PHYSICIAN), eq(PATIENT), eq("resultado.pdf"),
-                eq("application/pdf"), any(), eq("Resultado")))
+        when(documentService.uploadDocument(
+                        eq(PHYSICIAN), eq(PATIENT), eq("resultado.pdf"), eq("application/pdf"), any(), eq("Resultado")))
                 .thenReturn(document());
-        MockMultipartFile file = new MockMultipartFile(
-                "file", "resultado.pdf", MediaType.APPLICATION_PDF_VALUE, "contenido".getBytes());
+        MockMultipartFile file =
+                new MockMultipartFile("file", "resultado.pdf", MediaType.APPLICATION_PDF_VALUE, "contenido".getBytes());
 
         mockMvc.perform(multipart("/health/documents/upload")
                         .file(file)
@@ -103,12 +120,10 @@ class DocumentControllerTest {
     @Test
     void upload_conRolPaciente_deberia403() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
-        MockMultipartFile file = new MockMultipartFile(
-                "file", "x.pdf", MediaType.APPLICATION_PDF_VALUE, "x".getBytes());
+        MockMultipartFile file =
+                new MockMultipartFile("file", "x.pdf", MediaType.APPLICATION_PDF_VALUE, "x".getBytes());
 
-        mockMvc.perform(multipart("/health/documents/upload")
-                        .file(file)
-                        .param("patientId", PATIENT.toString()))
+        mockMvc.perform(multipart("/health/documents/upload").file(file).param("patientId", PATIENT.toString()))
                 .andExpect(status().isForbidden());
     }
 
@@ -136,8 +151,8 @@ class DocumentControllerTest {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
         UUID id = UUID.randomUUID();
         when(documentService.downloadDocument(id, PATIENT))
-                .thenReturn(new DocumentService.DownloadedDocument("contenido".getBytes(), "resultado.pdf",
-                        "application/pdf"));
+                .thenReturn(new DocumentService.DownloadedDocument(
+                        "contenido".getBytes(), "resultado.pdf", "application/pdf"));
 
         mockMvc.perform(get("/health/documents/" + id + "/download"))
                 .andExpect(status().isOk())
@@ -149,8 +164,6 @@ class DocumentControllerTest {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
         UUID id = UUID.randomUUID();
 
-        mockMvc.perform(delete("/health/documents/" + id))
-                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/health/documents/" + id)).andExpect(status().isNoContent());
     }
 }
-

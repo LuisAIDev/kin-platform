@@ -37,11 +37,12 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = ConsentController.class)
-@ContextConfiguration(classes = {
-        ConsentController.class,
-        ConsentService.class,
-        ConsentControllerEmailPrincipalTest.TestSecurityConfig.class
-})
+@ContextConfiguration(
+        classes = {
+            ConsentController.class,
+            ConsentService.class,
+            ConsentControllerEmailPrincipalTest.TestSecurityConfig.class
+        })
 @Import(GlobalExceptionHandler.class)
 class ConsentControllerEmailPrincipalTest {
 
@@ -67,15 +68,12 @@ class ConsentControllerEmailPrincipalTest {
 
     @BeforeEach
     void setUp() {
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(
                         EMAIL, null, List.of(new SimpleGrantedAuthority("ROLE_PATIENT"))));
 
-        User user = User.builder()
-                .id(USER_ID)
-                .email(EMAIL)
-                .role(UserRole.PATIENT)
-                .build();
+        User user =
+                User.builder().id(USER_ID).email(EMAIL).role(UserRole.PATIENT).build();
 
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));

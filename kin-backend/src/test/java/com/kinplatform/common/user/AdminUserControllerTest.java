@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kinplatform.common.GlobalExceptionHandler;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -21,7 +22,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class AdminUserControllerTest {
@@ -33,7 +33,7 @@ class AdminUserControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AdminUserController(adminUserService))
+        mockMvc = MockMvcSupport.standalone(new AdminUserController(adminUserService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -123,4 +123,3 @@ class AdminUserControllerTest {
         verify(adminUserService).generateResetLink(id);
     }
 }
-

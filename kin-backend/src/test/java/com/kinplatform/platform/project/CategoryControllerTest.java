@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,7 +14,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class CategoryControllerTest {
@@ -27,7 +27,7 @@ class CategoryControllerTest {
                 .thenReturn(List.of(new CategoryResponse(
                         java.util.UUID.randomUUID(), "SALUD", "Salud", "Salud", 1, "icon", "#123456", true)));
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CategoryController(categoryService))
+        MockMvc mockMvc = MockMvcSupport.standalone(new CategoryController(categoryService))
                 .build();
 
         mockMvc.perform(get("/categories"))
@@ -46,4 +46,3 @@ class CategoryControllerTest {
         assertEquals(0, response.getBody().size());
     }
 }
-

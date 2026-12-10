@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +21,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test del endpoint unificado de contadores de notificaciones (MockMvc).
@@ -46,14 +46,14 @@ class NotificationCountsControllerTest {
     @BeforeEach
     void setUp() {
         lenient().when(authentication.getName()).thenReturn(EMAIL);
-        lenient().when(userRepository.findByEmail(EMAIL))
+        lenient()
+                .when(userRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.of(User.builder()
                         .id(USER)
                         .email(EMAIL)
                         .role(UserRole.PATIENT)
                         .build()));
-        mockMvc = MockMvcBuilders.standaloneSetup(
-                        new NotificationCountsController(notificationCountsService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new NotificationCountsController(notificationCountsService, userRepository))
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
                         .with(request -> {
@@ -92,4 +92,3 @@ class NotificationCountsControllerTest {
                 .andExpect(jsonPath("$.highUrgencyAlerts").value(0));
     }
 }
-

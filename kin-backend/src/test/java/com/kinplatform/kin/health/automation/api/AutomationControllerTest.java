@@ -12,13 +12,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kinplatform.common.GlobalExceptionHandler;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.automation.domain.ActionType;
 import com.kinplatform.kin.health.automation.domain.AutomationRule;
 import com.kinplatform.kin.health.automation.domain.TriggerEvent;
 import com.kinplatform.kin.health.automation.service.AutomationService;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,7 +34,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Tests HTTP (MockMvc) de RBAC y ownership del m\u00f3dulo de automatizaciones
@@ -50,8 +50,10 @@ class AutomationControllerTest {
 
     @Mock
     private AutomationService automationService;
+
     @Mock
     private UserRepository userRepository;
+
     @Mock
     private Authentication authentication;
 
@@ -61,13 +63,21 @@ class AutomationControllerTest {
     @BeforeEach
     void setUp() {
         lenient().when(authentication.getName()).thenReturn(PHYSICIAN_EMAIL);
-        lenient().when(userRepository.findByEmail(PHYSICIAN_EMAIL))
+        lenient()
+                .when(userRepository.findByEmail(PHYSICIAN_EMAIL))
                 .thenReturn(Optional.of(User.builder()
-                        .id(PHYSICIAN).email(PHYSICIAN_EMAIL).role(UserRole.PHYSICIAN).build()));
-        lenient().when(userRepository.findByEmail(PATIENT_EMAIL))
+                        .id(PHYSICIAN)
+                        .email(PHYSICIAN_EMAIL)
+                        .role(UserRole.PHYSICIAN)
+                        .build()));
+        lenient()
+                .when(userRepository.findByEmail(PATIENT_EMAIL))
                 .thenReturn(Optional.of(User.builder()
-                        .id(UUID.randomUUID()).email(PATIENT_EMAIL).role(UserRole.PATIENT).build()));
-        mockMvc = MockMvcBuilders.standaloneSetup(new AutomationController(automationService, userRepository))
+                        .id(UUID.randomUUID())
+                        .email(PATIENT_EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
+        mockMvc = MockMvcSupport.standalone(new AutomationController(automationService, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
@@ -80,9 +90,14 @@ class AutomationControllerTest {
 
     private AutomationRule rule() {
         return AutomationRule.of(
-                "Regla", "desc", TriggerEvent.TRIAGE_PERFORMED,
+                "Regla",
+                "desc",
+                TriggerEvent.TRIAGE_PERFORMED,
                 "{\"field\":\"urgency\",\"operator\":\"EQ\",\"value\":\"HIGH\"}",
-                ActionType.SEND_EMAIL, "{}", true, PHYSICIAN);
+                ActionType.SEND_EMAIL,
+                "{}",
+                true,
+                PHYSICIAN);
     }
 
     private String createBody() {
@@ -114,8 +129,15 @@ class AutomationControllerTest {
 
     @Test
     void createRule_medico_deberia200() throws Exception {
-        when(automationService.createRule(any(), eq("Regla"), eq("desc"), eq(TriggerEvent.TRIAGE_PERFORMED),
-                any(), eq(ActionType.SEND_EMAIL), eq("{}"))).thenReturn(rule());
+        when(automationService.createRule(
+                        any(),
+                        eq("Regla"),
+                        eq("desc"),
+                        eq(TriggerEvent.TRIAGE_PERFORMED),
+                        any(),
+                        eq(ActionType.SEND_EMAIL),
+                        eq("{}")))
+                .thenReturn(rule());
 
         mockMvc.perform(post("/health/automation/rules")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -129,8 +151,7 @@ class AutomationControllerTest {
     void listRules_medicoConPhysicianIdAjeno_deberiaUsarIdentidadAutenticada() throws Exception {
         when(automationService.listRules(any(), eq(OTHER_PHYSICIAN))).thenReturn(List.of(rule()));
 
-        mockMvc.perform(get("/health/automation/rules")
-                        .param("physicianId", OTHER_PHYSICIAN.toString()))
+        mockMvc.perform(get("/health/automation/rules").param("physicianId", OTHER_PHYSICIAN.toString()))
                 .andExpect(status().isOk());
 
         verify(automationService).listRules(any(), eq(OTHER_PHYSICIAN));
@@ -140,8 +161,7 @@ class AutomationControllerTest {
     void listRules_paciente_deberia403() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
 
-        mockMvc.perform(get("/health/automation/rules"))
-                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/health/automation/rules")).andExpect(status().isForbidden());
 
         verify(automationService, never()).listRules(any(), any());
     }
@@ -152,8 +172,8 @@ class AutomationControllerTest {
     void updateRule_paciente_deberia403() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .put("/health/automation/rules/" + UUID.randomUUID())
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/health/automation/rules/" + UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createBody()))
                 .andExpect(status().isForbidden());
@@ -163,8 +183,8 @@ class AutomationControllerTest {
     void toggleRule_paciente_deberia403() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .put("/health/automation/rules/" + UUID.randomUUID() + "/toggle")
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/health/automation/rules/" + UUID.randomUUID() + "/toggle")
                         .param("enabled", "true"))
                 .andExpect(status().isForbidden());
     }
@@ -173,9 +193,8 @@ class AutomationControllerTest {
     void deleteRule_paciente_deberia403() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                        .delete("/health/automation/rules/" + UUID.randomUUID()))
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                        "/health/automation/rules/" + UUID.randomUUID()))
                 .andExpect(status().isForbidden());
     }
 }
-

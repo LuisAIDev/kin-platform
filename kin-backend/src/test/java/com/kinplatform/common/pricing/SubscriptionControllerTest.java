@@ -15,6 +15,7 @@ import com.kinplatform.common.usage.UsagePeriod;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -28,7 +29,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,7 +54,7 @@ class SubscriptionControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new SubscriptionController(
+        mockMvc = MockMvcSupport.standalone(new SubscriptionController(
                         subscriptionService, validatorService, pricingPlanService, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

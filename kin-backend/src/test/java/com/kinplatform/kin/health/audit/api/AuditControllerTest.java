@@ -1,7 +1,6 @@
 package com.kinplatform.common.audit.api;
 
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +12,7 @@ import com.kinplatform.common.audit.domain.AuditResourceType;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,7 +25,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test de los endpoints de auditoría (admin y paciente) con MockMvc (ADR-035).
@@ -54,14 +53,32 @@ class AuditControllerTest {
     void setUp() {
         repository = new InMemoryAuditLogRepository();
         repository.save(com.kinplatform.common.audit.domain.AuditLog.of(
-                UUID.randomUUID(), UUID.randomUUID(), AuditAction.VIEW_HISTORY, AuditResourceType.PACIENTE,
-                PATIENT, PATIENT, OffsetDateTime.now(), "1.2.3.4", "test-agent", java.util.Map.of()));
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                AuditAction.VIEW_HISTORY,
+                AuditResourceType.PACIENTE,
+                PATIENT,
+                PATIENT,
+                OffsetDateTime.now(),
+                "1.2.3.4",
+                "test-agent",
+                java.util.Map.of()));
 
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
-        lenient().when(userRepository.findByEmail(ADMIN_EMAIL))
-                .thenReturn(Optional.of(User.builder().id(ADMIN).email(ADMIN_EMAIL).role(UserRole.ADMIN).build()));
-        lenient().when(userRepository.findByEmail(PATIENT_EMAIL))
-                .thenReturn(Optional.of(User.builder().id(PATIENT).email(PATIENT_EMAIL).role(UserRole.PATIENT).build()));
+        lenient()
+                .when(userRepository.findByEmail(ADMIN_EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(ADMIN)
+                        .email(ADMIN_EMAIL)
+                        .role(UserRole.ADMIN)
+                        .build()));
+        lenient()
+                .when(userRepository.findByEmail(PATIENT_EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(PATIENT)
+                        .email(PATIENT_EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
 
         adminMvc = build(new AuditAdminController(repository), ADMIN_EMAIL);
         patientMvc = build(new AuditPatientController(repository, userRepository), PATIENT_EMAIL);
@@ -69,7 +86,7 @@ class AuditControllerTest {
 
     private MockMvc build(Object controller, String email) {
         lenient().when(authentication.getName()).thenReturn(email);
-        return MockMvcBuilders.standaloneSetup(controller)
+        return MockMvcSupport.standalone(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
@@ -99,11 +116,10 @@ class AuditControllerTest {
 
     @Test
     void patientMyLogs_deberiaDevolverSoloSusLogs() throws Exception {
-        patientMvc.perform(get("/health/audit/my-logs"))
+        patientMvc
+                .perform(get("/health/audit/my-logs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].patientId").value(PATIENT.toString()));
     }
 }
-
-

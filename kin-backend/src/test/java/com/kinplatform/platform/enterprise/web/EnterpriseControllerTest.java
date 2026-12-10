@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kinplatform.common.context.ContextRepository;
+import com.kinplatform.common.event.InMemoryDomainEventBus;
 import com.kinplatform.platform.enterprise.aggregate.EnterpriseProject;
 import com.kinplatform.platform.enterprise.application.EnterpriseExportOrchestrator;
 import com.kinplatform.platform.enterprise.application.EnterpriseGenerationOrchestrator;
@@ -25,14 +26,13 @@ import com.kinplatform.platform.enterprise.assembler.EnterpriseDocumentAssembler
 import com.kinplatform.platform.enterprise.engine.EngineTestFixtures;
 import com.kinplatform.platform.enterprise.valueobjects.DocumentType;
 import com.kinplatform.platform.enterprise.valueobjects.RenderFormat;
-import com.kinplatform.common.event.InMemoryDomainEventBus;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class EnterpriseControllerTest {
 
@@ -57,7 +57,7 @@ class EnterpriseControllerTest {
                 new EnterpriseWebMapper(),
                 enricher(),
                 dataProvider());
-        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+        mockMvc = MockMvcSupport.standalone(controller)
                 .setControllerAdvice(new EnterpriseApiExceptionHandler())
                 .build();
     }
@@ -75,7 +75,8 @@ class EnterpriseControllerTest {
         var provider = mock(com.kinplatform.platform.enterprise.integration.EnterpriseDataProvider.class);
         when(provider.load(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new com.kinplatform.platform.enterprise.integration.EnterpriseIntegrationData(
-                        com.kinplatform.platform.enterprise.integration.ResolvedContext.resolve(null, java.util.List.of()),
+                        com.kinplatform.platform.enterprise.integration.ResolvedContext.resolve(
+                                null, java.util.List.of()),
                         com.kinplatform.platform.enterprise.integration.SupplementalData.from(java.util.List.of()),
                         java.util.List.of()));
         return provider;
@@ -262,7 +263,7 @@ class EnterpriseControllerTest {
                 new EnterpriseWebMapper(),
                 enricher(),
                 dataProvider());
-        var mvc = MockMvcBuilders.standaloneSetup(controller)
+        var mvc = MockMvcSupport.standalone(controller)
                 .setControllerAdvice(new EnterpriseApiExceptionHandler())
                 .build();
 
@@ -411,7 +412,7 @@ class EnterpriseControllerTest {
                 new EnterpriseWebMapper(),
                 enricher(),
                 dataProvider());
-        var mvc = MockMvcBuilders.standaloneSetup(controller)
+        var mvc = MockMvcSupport.standalone(controller)
                 .setControllerAdvice(new EnterpriseApiExceptionHandler())
                 .build();
 
@@ -497,8 +498,3 @@ class EnterpriseControllerTest {
                         dataProvider()));
     }
 }
-
-
-
-
-

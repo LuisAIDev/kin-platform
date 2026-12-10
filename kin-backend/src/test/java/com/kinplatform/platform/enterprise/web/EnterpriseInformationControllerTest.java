@@ -14,18 +14,18 @@ import com.kinplatform.platform.enterprise.integration.ResolvedContext;
 import com.kinplatform.platform.enterprise.integration.StructuredDatum;
 import com.kinplatform.platform.enterprise.integration.SupplementalData;
 import com.kinplatform.platform.projectinfo.StructuredInfoSourceType;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class EnterpriseInformationControllerTest {
 
     private final EnterpriseDataProvider dataProvider = mock(EnterpriseDataProvider.class);
     private final ContextRepository contextRepository = mock(ContextRepository.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
+    private final MockMvc mockMvc = MockMvcSupport.standalone(
                     new EnterpriseInformationController(dataProvider, contextRepository))
             .build();
 
@@ -75,7 +75,3 @@ class EnterpriseInformationControllerTest {
                         .value((String) null));
     }
 }
-
-
-
-

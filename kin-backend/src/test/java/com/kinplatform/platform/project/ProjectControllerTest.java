@@ -13,10 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kinplatform.common.dto.PageResponse;
-import com.kinplatform.platform.project.dto.CreateProjectRequest;
-import com.kinplatform.platform.project.dto.ProjectResponse;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.platform.project.dto.CreateProjectRequest;
+import com.kinplatform.platform.project.dto.ProjectResponse;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,7 +30,6 @@ import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class ProjectControllerTest {
@@ -49,7 +49,7 @@ class ProjectControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new ProjectController(projectService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new ProjectController(projectService, userRepository))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .build();
     }
@@ -129,6 +129,3 @@ class ProjectControllerTest {
         verify(projectService).delete(USER_ID, PROJECT_ID);
     }
 }
-
-
-

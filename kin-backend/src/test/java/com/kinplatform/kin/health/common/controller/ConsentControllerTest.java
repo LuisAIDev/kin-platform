@@ -1,14 +1,24 @@
 package com.kinplatform.kin.health.common.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.kinplatform.kin.health.common.dto.CreateUserConsentRequest;
-import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
-import com.kinplatform.kin.health.common.dto.UserConsentResponse;
-import com.kinplatform.kin.health.common.service.ConsentService;
 import com.kinplatform.common.GlobalExceptionHandler;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.kin.health.common.dto.CreateUserConsentRequest;
+import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
+import com.kinplatform.kin.health.common.dto.UserConsentResponse;
+import com.kinplatform.kin.health.common.service.ConsentService;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,21 +31,8 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = ConsentController.class)
 @ContextConfiguration(classes = {ConsentController.class, ConsentControllerTest.TestSecurityConfig.class})
@@ -68,17 +65,17 @@ class ConsentControllerTest {
     void setUp() {
         userId = UUID.randomUUID();
         consentId = UUID.randomUUID();
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(EMAIL, null, List.of(() -> "ROLE_PATIENT"))
-        );
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(EMAIL, null, List.of(() -> "ROLE_PATIENT")));
     }
 
     private void stubAuthenticatedUser() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(User.builder()
-                .id(userId)
-                .email(EMAIL)
-                .role(UserRole.PATIENT)
-                .build()));
+        when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(userId)
+                        .email(EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
     }
 
     private CreateUserConsentRequest validRequest() {
@@ -158,8 +155,7 @@ class ConsentControllerTest {
                 .accepted(false)
                 .build();
 
-        when(consentService.getUserConsents(userId))
-                .thenReturn(List.of(c1, c2));
+        when(consentService.getUserConsents(userId)).thenReturn(List.of(c1, c2));
 
         mockMvc.perform(get("/health/consents/me"))
                 .andExpect(status().isOk())
@@ -179,8 +175,7 @@ class ConsentControllerTest {
                 .acceptedAt(Instant.now())
                 .build();
 
-        when(consentService.getActiveConsent(userId, "HEALTH_DATA"))
-                .thenReturn(Optional.of(active));
+        when(consentService.getActiveConsent(userId, "HEALTH_DATA")).thenReturn(Optional.of(active));
 
         mockMvc.perform(get("/health/consents/me/HEALTH_DATA"))
                 .andExpect(status().isOk())
@@ -192,11 +187,9 @@ class ConsentControllerTest {
     @Test
     void getActiveConsent_notFound_returns404() throws Exception {
         stubAuthenticatedUser();
-        when(consentService.getActiveConsent(userId, "MARKETING"))
-                .thenReturn(Optional.empty());
+        when(consentService.getActiveConsent(userId, "MARKETING")).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/health/consents/me/MARKETING"))
-                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/health/consents/me/MARKETING")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -216,8 +209,7 @@ class ConsentControllerTest {
                 .revokedAt(Instant.now())
                 .build();
 
-        when(consentService.revokeConsent(any(RevokeConsentRequest.class)))
-                .thenReturn(revoked);
+        when(consentService.revokeConsent(any(RevokeConsentRequest.class))).thenReturn(revoked);
 
         mockMvc.perform(post("/health/consents/{id}/revoke", consentId)
                         .with(csrf())
@@ -231,8 +223,7 @@ class ConsentControllerTest {
     @Test
     void checkConsent_happyPath_returns200() throws Exception {
         stubAuthenticatedUser();
-        when(consentService.hasActiveConsent(userId, "HEALTH_DATA"))
-                .thenReturn(true);
+        when(consentService.hasActiveConsent(userId, "HEALTH_DATA")).thenReturn(true);
 
         mockMvc.perform(get("/health/consents/check/HEALTH_DATA"))
                 .andExpect(status().isOk())

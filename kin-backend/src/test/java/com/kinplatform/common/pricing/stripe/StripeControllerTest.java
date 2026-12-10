@@ -13,6 +13,7 @@ import com.kinplatform.common.pricing.ProductVertical;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,7 +25,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class StripeControllerTest {
@@ -46,8 +46,7 @@ class StripeControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(
-                        new StripeController(stripeService, userRepository, planRepository))
+        mockMvc = MockMvcSupport.standalone(new StripeController(stripeService, userRepository, planRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -153,5 +152,3 @@ class StripeControllerTest {
                 .andExpect(status().isBadRequest());
     }
 }
-
-

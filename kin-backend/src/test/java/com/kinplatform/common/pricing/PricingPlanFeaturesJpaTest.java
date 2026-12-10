@@ -80,6 +80,15 @@ class PricingPlanFeaturesJpaTest extends PostgresTestSupport {
 
     @Test
     void dataInitializer_adoptaPlanLegacySinCodeEnLugarDeDuplicarlo() throws Exception {
+        // PostgresTestSupport preserva pricing_plans (datos sembrados por Flyway),
+        // así que aquí se eliminan los planes EMPRESAS dentro de la transacción
+        // del test para reproducir el escenario real de adopción legacy: no debe
+        // existir ya un plan con code FREE.
+        repository.findAll().stream()
+                .filter(plan -> plan.getVertical() == ProductVertical.EMPRESAS)
+                .forEach(repository::delete);
+        repository.flush();
+
         var legacy = PricingPlan.builder()
                 .name("GRATIS")
                 .vertical(ProductVertical.EMPRESAS)

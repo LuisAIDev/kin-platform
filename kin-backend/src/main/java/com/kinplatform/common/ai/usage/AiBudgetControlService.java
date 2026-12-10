@@ -1,17 +1,16 @@
 package com.kinplatform.common.ai.usage;
 
+import com.kinplatform.common.pricing.PricingPlan;
 import com.kinplatform.common.usage.AiBudgetExceededException;
 import com.kinplatform.common.usage.AiReservation;
 import com.kinplatform.common.usage.AiUsagePort;
 import com.kinplatform.common.usage.CostEstimator;
 import com.kinplatform.common.usage.HeuristicCostEstimator;
 import com.kinplatform.common.usage.UsagePeriod;
-import com.kinplatform.common.pricing.PricingPlan;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -66,9 +65,7 @@ public class AiBudgetControlService {
     }
 
     private boolean isUnlimited(UUID userId) {
-        return userRepository.findById(userId)
-                .map(User::getUnlimitedAccess)
-                .orElse(false);
+        return userRepository.findById(userId).map(User::getUnlimitedAccess).orElse(false);
     }
 
     public AiReservation reserve(
@@ -173,10 +170,12 @@ public class AiBudgetControlService {
                     BigDecimal.ZERO,
                     BigDecimal.ZERO,
                     BigDecimal.ZERO,
-                    0L, 0L, 0L, 0,
+                    0L,
+                    0L,
+                    0L,
+                    0,
                     UsagePeriod.current().start(),
-                    UsagePeriod.current().end()
-            );
+                    UsagePeriod.current().end());
         }
         return new AiUsageSummary(
                 isCostControlEnabled(),

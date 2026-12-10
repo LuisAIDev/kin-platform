@@ -1,13 +1,21 @@
 package com.kinplatform.kin.health.common.service;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.common.dto.CreateUserConsentRequest;
 import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
 import com.kinplatform.kin.health.common.dto.UserConsentResponse;
 import com.kinplatform.kin.health.common.entity.UserConsent;
 import com.kinplatform.kin.health.common.repository.UserConsentRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,15 +24,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ConsentServiceTest {
@@ -48,9 +47,8 @@ class ConsentServiceTest {
         userId = UUID.randomUUID();
         user = User.builder().id(userId).email(USER_EMAIL).isActive(true).build();
 
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(USER_EMAIL, null, List.of())
-        );
+        SecurityContextHolder.getContext()
+                .setAuthentication(new UsernamePasswordAuthenticationToken(USER_EMAIL, null, List.of()));
         lenient().when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
     }
 
@@ -68,8 +66,7 @@ class ConsentServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(any(), any(), any()))
                 .thenReturn(Optional.empty());
-        when(userConsentRepository.saveAndFlush(any(UserConsent.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAndFlush(any(UserConsent.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserConsentResponse response = consentService.createOrUpdateConsent(request);
 
@@ -116,8 +113,7 @@ class ConsentServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(any(), any(), any()))
                 .thenReturn(Optional.of(existing));
-        when(userConsentRepository.saveAndFlush(any(UserConsent.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAndFlush(any(UserConsent.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserConsentResponse response = consentService.createOrUpdateConsent(request);
 
@@ -129,8 +125,20 @@ class ConsentServiceTest {
 
     @Test
     void getUserConsents_returnsAll() {
-        UserConsent c1 = UserConsent.builder().id(UUID.randomUUID()).userId(userId).consentType(UserConsent.ConsentType.HEALTH_DATA).version("1.0").accepted(true).build();
-        UserConsent c2 = UserConsent.builder().id(UUID.randomUUID()).userId(userId).consentType(UserConsent.ConsentType.MARKETING).version("1.0").accepted(false).build();
+        UserConsent c1 = UserConsent.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .consentType(UserConsent.ConsentType.HEALTH_DATA)
+                .version("1.0")
+                .accepted(true)
+                .build();
+        UserConsent c2 = UserConsent.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .consentType(UserConsent.ConsentType.MARKETING)
+                .version("1.0")
+                .accepted(false)
+                .build();
 
         when(userConsentRepository.findByUserId(userId)).thenReturn(List.of(c1, c2));
 
@@ -190,8 +198,7 @@ class ConsentServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(any(), any(), any()))
                 .thenReturn(Optional.of(existing));
-        when(userConsentRepository.saveAndFlush(any(UserConsent.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAndFlush(any(UserConsent.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserConsentResponse response = consentService.revokeConsent(request);
 
@@ -246,7 +253,8 @@ class ConsentServiceTest {
                 .acceptedAt(Instant.now())
                 .build();
 
-        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, UserConsent.ConsentType.HEALTH_DATA, "1.0"))
+        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(
+                        userId, UserConsent.ConsentType.HEALTH_DATA, "1.0"))
                 .thenReturn(Optional.of(active));
 
         boolean result = consentService.hasActiveConsent(userId, "HEALTH_DATA", "1.0");
@@ -256,7 +264,8 @@ class ConsentServiceTest {
 
     @Test
     void hasActiveConsent_withVersion_false_returnsFalse() {
-        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
+        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(
+                        userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
                 .thenReturn(Optional.empty());
 
         boolean result = consentService.hasActiveConsent(userId, "HEALTH_DATA", "2.0");
@@ -277,8 +286,7 @@ class ConsentServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(any(), any(), any()))
                 .thenReturn(Optional.empty());
-        when(userConsentRepository.saveAndFlush(any(UserConsent.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAndFlush(any(UserConsent.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserConsentResponse response = consentService.createOrUpdateConsent(request);
 
@@ -306,18 +314,22 @@ class ConsentServiceTest {
                 .build();
 
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
+        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(
+                        userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
                 .thenReturn(Optional.empty());
         when(userConsentRepository.findByUserIdAndConsentType(userId, UserConsent.ConsentType.HEALTH_DATA))
-                .thenReturn(List.of(
-                        UserConsent.builder().id(UUID.randomUUID()).userId(userId).consentType(UserConsent.ConsentType.HEALTH_DATA).version("1.0").accepted(true).build()
-                ));
-        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
+                .thenReturn(List.of(UserConsent.builder()
+                        .id(UUID.randomUUID())
+                        .userId(userId)
+                        .consentType(UserConsent.ConsentType.HEALTH_DATA)
+                        .version("1.0")
+                        .accepted(true)
+                        .build()));
+        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(
+                        userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
                 .thenReturn(Optional.empty());
-        when(userConsentRepository.saveAndFlush(any(UserConsent.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
-        when(userConsentRepository.saveAllAndFlush(anyList()))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAndFlush(any(UserConsent.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAllAndFlush(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
         UserConsentResponse response = consentService.createOrUpdateConsent(request);
 
@@ -347,8 +359,7 @@ class ConsentServiceTest {
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(any(), any(), any()))
                 .thenReturn(Optional.of(existing));
-        when(userConsentRepository.saveAndFlush(any(UserConsent.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        when(userConsentRepository.saveAndFlush(any(UserConsent.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UserConsentResponse response = consentService.revokeConsent(request);
 
@@ -388,7 +399,8 @@ class ConsentServiceTest {
                 .acceptedAt(Instant.now())
                 .build();
 
-        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
+        when(userConsentRepository.findByUserIdAndConsentTypeAndVersion(
+                        userId, UserConsent.ConsentType.HEALTH_DATA, "2.0"))
                 .thenReturn(Optional.of(active));
 
         Optional<UserConsentResponse> response = consentService.getActiveConsent(userId, "HEALTH_DATA", "2.0");

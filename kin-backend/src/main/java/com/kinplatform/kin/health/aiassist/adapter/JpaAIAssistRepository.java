@@ -45,7 +45,8 @@ public class JpaAIAssistRepository implements AIAssistRepository {
     public List<AIAssistRequest> findByPatientId(UUID patientId) {
         if (patientId == null) return List.of();
         return repository.findByPatientIdOrderByTimestampDesc(patientId).stream()
-                .map(JpaAIAssistRepository::toDomain).toList();
+                .map(JpaAIAssistRepository::toDomain)
+                .toList();
     }
 
     @Override
@@ -53,7 +54,8 @@ public class JpaAIAssistRepository implements AIAssistRepository {
     public List<AIAssistRequest> findByUserId(UUID userId) {
         if (userId == null) return List.of();
         return repository.findByUserIdOrderByTimestampDesc(userId).stream()
-                .map(JpaAIAssistRepository::toDomain).toList();
+                .map(JpaAIAssistRepository::toDomain)
+                .toList();
     }
 
     @Override
@@ -61,7 +63,8 @@ public class JpaAIAssistRepository implements AIAssistRepository {
     public List<AIAssistRequest> findByPatientIdAndType(UUID patientId, AIAssistType type) {
         if (patientId == null || type == null) return List.of();
         return repository.findByPatientIdAndTypeOrderByTimestampDesc(patientId, type).stream()
-                .map(JpaAIAssistRepository::toDomain).toList();
+                .map(JpaAIAssistRepository::toDomain)
+                .toList();
     }
 
     @Override
@@ -79,7 +82,6 @@ public class JpaAIAssistRepository implements AIAssistRepository {
 
     static AIAssistRequest toDomain(AIAssistEntity e) {
         return AIAssistRequest.of(
-                e.getType(), e.getInputData(), e.getResponse(),
-                e.getUserId(), e.getPatientId(), e.getContext());
+                e.getType(), e.getInputData(), e.getResponse(), e.getUserId(), e.getPatientId(), e.getContext());
     }
 }

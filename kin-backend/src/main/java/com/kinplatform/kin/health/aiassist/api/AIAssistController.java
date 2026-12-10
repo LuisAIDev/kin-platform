@@ -1,11 +1,11 @@
 package com.kinplatform.kin.health.aiassist.api;
 
 import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistRequest;
 import com.kinplatform.kin.health.aiassist.service.AIAssistService;
 import com.kinplatform.kin.health.triage.domain.TriageResult;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -20,10 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping({
-    "/health/aiassist",
-    "/medical/aiassist"
-})
+@RequestMapping({"/health/aiassist", "/medical/aiassist"})
 public class AIAssistController {
 
     private final AIAssistService assistService;
@@ -91,4 +88,3 @@ public class AIAssistController {
 
     public record ExplainRequest(TriageResult differentialResult) {}
 }
-

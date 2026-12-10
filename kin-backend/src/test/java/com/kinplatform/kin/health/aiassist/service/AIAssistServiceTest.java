@@ -62,8 +62,7 @@ class AIAssistServiceTest {
                 properties,
                 new AiProperties(),
                 new RelationshipAccessValidator(physicians.patientRepository()),
-                new com.kinplatform.common.audit.api.AuditService(null, null, null,
-                        disabledAuditProps()),
+                new com.kinplatform.common.audit.api.AuditService(null, null, null, disabledAuditProps()),
                 triageRepository,
                 new InMemoryFollowUpRepositories().planRepository(),
                 new InMemoryTelemedicineRepositories().appointmentRepository(),
@@ -78,8 +77,7 @@ class AIAssistServiceTest {
 
     private void seedHistory(UUID patientId) {
         assistRepository.save(AIAssistRequest.of(
-                AIAssistType.SUMMARY, "datos clinicos de " + patientId, "resumen",
-                PHYSICIAN, patientId, "test"));
+                AIAssistType.SUMMARY, "datos clinicos de " + patientId, "resumen", PHYSICIAN, patientId, "test"));
     }
 
     @Test
@@ -97,16 +95,14 @@ class AIAssistServiceTest {
     void getHistory_medicoSinRelacionActiva_deberiaLanzar() {
         seedHistory(OTHER_PATIENT);
 
-        assertThrows(RelationshipNotActiveException.class,
-                () -> service.getHistory(PHYSICIAN, OTHER_PATIENT));
+        assertThrows(RelationshipNotActiveException.class, () -> service.getHistory(PHYSICIAN, OTHER_PATIENT));
     }
 
     @Test
     void getHistory_pacienteNoAutorizado_deberiaLanzar() {
         seedHistory(OTHER_PATIENT);
 
-        assertThrows(RelationshipNotActiveException.class,
-                () -> service.getHistory(PATIENT, OTHER_PATIENT));
+        assertThrows(RelationshipNotActiveException.class, () -> service.getHistory(PATIENT, OTHER_PATIENT));
     }
 
     @Test
@@ -124,11 +120,9 @@ class AIAssistServiceTest {
     @Test
     void getMyHistory_paciente_deberiaDevolverSoloSusRegistros() {
         assistRepository.save(AIAssistRequest.of(
-                AIAssistType.EXPLAIN, "datos del paciente A", "explicacion",
-                PATIENT, PATIENT, "test"));
+                AIAssistType.EXPLAIN, "datos del paciente A", "explicacion", PATIENT, PATIENT, "test"));
         assistRepository.save(AIAssistRequest.of(
-                AIAssistType.EXPLAIN, "datos del paciente B", "explicacion",
-                OTHER_PATIENT, OTHER_PATIENT, "test"));
+                AIAssistType.EXPLAIN, "datos del paciente B", "explicacion", OTHER_PATIENT, OTHER_PATIENT, "test"));
 
         List<AIAssistRequest> myHistory = service.getMyHistory(PATIENT);
 
@@ -152,8 +146,14 @@ class AIAssistServiceTest {
                 PATIENT,
                 List.of("Juan Perez tiene fiebre y tos"),
                 List.of(new TriageConditionResult(
-                        UUID.randomUUID(), "Gripe", "Cuadro respiratorio", 0.82,
-                        Severity.MODERADO, Urgency.BAJA, "", List.of())),
+                        UUID.randomUUID(),
+                        "Gripe",
+                        "Cuadro respiratorio",
+                        0.82,
+                        Severity.MODERADO,
+                        Urgency.BAJA,
+                        "",
+                        List.of())),
                 OffsetDateTime.now()));
 
         service.organizeSymptoms(PATIENT, triageId);
@@ -166,8 +166,8 @@ class AIAssistServiceTest {
 
     @Test
     void delete_propietario_eliminaRegistro() {
-        AIAssistRequest request = AIAssistRequest.of(
-                AIAssistType.SUMMARY, "datos", "resumen", PHYSICIAN, PATIENT, "test");
+        AIAssistRequest request =
+                AIAssistRequest.of(AIAssistType.SUMMARY, "datos", "resumen", PHYSICIAN, PATIENT, "test");
         assistRepository.save(request);
 
         service.delete(PHYSICIAN, request.id());
@@ -177,8 +177,8 @@ class AIAssistServiceTest {
 
     @Test
     void delete_ajeno_lanza_noEncontradoYNoElimina() {
-        AIAssistRequest request = AIAssistRequest.of(
-                AIAssistType.SUMMARY, "datos", "resumen", OTHER_PATIENT, OTHER_PATIENT, "test");
+        AIAssistRequest request =
+                AIAssistRequest.of(AIAssistType.SUMMARY, "datos", "resumen", OTHER_PATIENT, OTHER_PATIENT, "test");
         assistRepository.save(request);
 
         assertThrows(AIAssistNotFoundException.class, () -> service.delete(PHYSICIAN, request.id()));
@@ -205,4 +205,3 @@ class AIAssistServiceTest {
         }
     }
 }
-

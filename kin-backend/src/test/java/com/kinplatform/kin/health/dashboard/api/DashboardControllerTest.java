@@ -11,6 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.dashboard.domain.CarePlan;
 import com.kinplatform.kin.health.dashboard.domain.HealthSummary;
 import com.kinplatform.kin.health.dashboard.domain.PatientProfile;
@@ -19,9 +22,7 @@ import com.kinplatform.kin.health.triage.domain.Severity;
 import com.kinplatform.kin.health.triage.domain.TriageConditionResult;
 import com.kinplatform.kin.health.triage.domain.TriageConsultation;
 import com.kinplatform.kin.health.triage.domain.Urgency;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -38,7 +39,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test del endpoint REST del dashboard de salud con MockMvc (ADR-030).
@@ -69,7 +69,7 @@ class DashboardControllerTest {
                 User.builder().id(USER_ID).email(EMAIL).role(UserRole.PATIENT).build();
         lenient().when(authentication.getName()).thenReturn(EMAIL);
         lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        mockMvc = MockMvcBuilders.standaloneSetup(new DashboardController(dashboardService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new DashboardController(dashboardService, userRepository))
                 .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
@@ -221,4 +221,3 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$[0].type").value("MEDICACION"));
     }
 }
-

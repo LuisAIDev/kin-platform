@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.kinplatform.common.dto.PageResponse;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.documents.api.DocumentController;
 import com.kinplatform.kin.health.documents.api.DocumentService;
 import com.kinplatform.kin.health.physician.api.RelationshipService;
@@ -20,8 +22,7 @@ import com.kinplatform.platform.project.CategoryResponse;
 import com.kinplatform.platform.project.CategoryService;
 import com.kinplatform.platform.project.ProjectController;
 import com.kinplatform.platform.project.ProjectService;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,7 +34,6 @@ import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Compatibilidad de rutas (Commit 1): cada controlador con alias debe responder
@@ -101,7 +101,7 @@ class RouteAliasMockMvcTest {
                 .thenReturn(List.of(new CategoryResponse(
                         UUID.randomUUID(), "SALUD", "Salud", "Salud", 1, "icon", "#123456", true)));
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CategoryController(categoryService))
+        MockMvc mockMvc = MockMvcSupport.standalone(new CategoryController(categoryService))
                 .build();
 
         assertSameResponse(mockMvc, "/categories", "/empresas/categories");
@@ -113,7 +113,7 @@ class RouteAliasMockMvcTest {
         when(projectService.getAllByUser(eq(USER_ID), any()))
                 .thenReturn(PageResponse.from(org.springframework.data.domain.Page.empty()));
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new ProjectController(projectService, userRepository))
+        MockMvc mockMvc = MockMvcSupport.standalone(new ProjectController(projectService, userRepository))
                 .setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver())
                 .build();
 
@@ -126,14 +126,15 @@ class RouteAliasMockMvcTest {
         when(telemedicineService.allMessagesFor(USER_ID)).thenReturn(List.of());
 
         var messageRepository = mock(MessageRepository.class);
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
-                        new TelemedicineController(telemedicineService, userRepository, relationshipService, messageRepository, mock(AppointmentRepository.class)))
+        MockMvc mockMvc = MockMvcSupport.standalone(new TelemedicineController(
+                        telemedicineService,
+                        userRepository,
+                        relationshipService,
+                        messageRepository,
+                        mock(AppointmentRepository.class)))
                 .build();
 
-        assertSameResponse(
-                mockMvc,
-                "/health/telemedicine/conversations",
-                "/medical/telemedicine/conversations");
+        assertSameResponse(mockMvc, "/health/telemedicine/conversations", "/medical/telemedicine/conversations");
     }
 
     @Test
@@ -141,11 +142,9 @@ class RouteAliasMockMvcTest {
         stubUser();
         when(documentService.listMyDocuments(USER_ID)).thenReturn(List.of());
 
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new DocumentController(documentService, userRepository))
+        MockMvc mockMvc = MockMvcSupport.standalone(new DocumentController(documentService, userRepository))
                 .build();
 
         assertSameResponse(mockMvc, "/health/documents/my", "/medical/documents/my");
     }
 }
-
-

@@ -11,7 +11,7 @@ import com.kinplatform.kin.health.triage.domain.TriageConditionResult;
 import com.kinplatform.kin.health.triage.domain.TriageConsultation;
 import com.kinplatform.kin.health.triage.domain.Urgency;
 import com.kinplatform.kin.health.triage.port.TriageConsultationRepository;
-import com.kinplatform.test.PostgresTestSupport;
+import com.kinplatform.test.AbstractJpaIntegrationTest;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class JpaTriageRepositoryIntegrationTest extends PostgresTestSupport {
+class JpaTriageRepositoryIntegrationTest extends AbstractJpaIntegrationTest {
 
     @Autowired
     private JpaTriageKnowledgeRepository knowledgeRepository;
@@ -105,7 +105,8 @@ class JpaTriageRepositoryIntegrationTest extends PostgresTestSupport {
     @Transactional
     void applyUpdate_deberiaSerIdempotente() {
         var symptomId = com.kinplatform.common.engine.DeterministicId.from("triage-symptom", "síntoma idem", "X00");
-        var conditionId = com.kinplatform.common.engine.DeterministicId.from("triage-condition", "Condición idem", "X99");
+        var conditionId =
+                com.kinplatform.common.engine.DeterministicId.from("triage-condition", "Condición idem", "X99");
         var update = com.kinplatform.kin.health.triage.domain.CatalogUpdate.of(
                 "test-source",
                 List.of(com.kinplatform.kin.health.triage.domain.Symptom.of(symptomId, "síntoma idem", "desc", "X00")),
@@ -138,7 +139,7 @@ class JpaTriageRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void historial_deberiaGuardarYConsultarPorUsuario() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = patientId;
         var condition = knowledgeRepository.loadCatalog().conditions().get(0);
         var result = new TriageConditionResult(
                 condition.id(),
@@ -165,8 +166,8 @@ class JpaTriageRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void historial_deberiaAislarPorUsuario() {
-        UUID owner = UUID.randomUUID();
-        UUID other = UUID.randomUUID();
+        UUID owner = patientId;
+        UUID other = physicianId;
         var condition = knowledgeRepository.loadCatalog().conditions().get(0);
         var result = new TriageConditionResult(
                 condition.id(),
@@ -184,4 +185,3 @@ class JpaTriageRepositoryIntegrationTest extends PostgresTestSupport {
         assertTrue(consultationRepository.findByUserId(other).isEmpty());
     }
 }
-

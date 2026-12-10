@@ -1,11 +1,11 @@
 package com.kinplatform.kin.health.documents.api;
 
 import com.kinplatform.common.security.AuthenticatedUsers;
-import com.kinplatform.kin.health.documents.domain.DocumentChatMessage;
-import com.kinplatform.kin.health.documents.domain.DocumentChatRole;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.kin.health.documents.domain.DocumentChatMessage;
+import com.kinplatform.kin.health.documents.domain.DocumentChatRole;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -42,13 +42,14 @@ public class DocumentChatController {
 
     @PostMapping("/messages")
     public ResponseEntity<ChatTurnResponse> send(
-            Authentication authentication,
-            @PathVariable UUID documentId,
-            @RequestBody SendMessageRequest request) {
+            Authentication authentication, @PathVariable UUID documentId, @RequestBody SendMessageRequest request) {
         User user = AuthenticatedUsers.require(userRepository, authentication);
         DocumentChatService.ChatTurn turn = chatService.sendMessage(
-                user.getId(), documentId, user.getRole() == UserRole.ADMIN,
-                request.content(), request.includeFullText());
+                user.getId(),
+                documentId,
+                user.getRole() == UserRole.ADMIN,
+                request.content(),
+                request.includeFullText());
         log.info("=== DOCUMENT CHAT === document={}, user={}", documentId, user.getId());
         return ResponseEntity.ok(ChatTurnResponse.from(turn));
     }
@@ -57,11 +58,10 @@ public class DocumentChatController {
     public ResponseEntity<List<DocumentChatMessageResponse>> history(
             Authentication authentication, @PathVariable UUID documentId) {
         User user = AuthenticatedUsers.require(userRepository, authentication);
-        List<DocumentChatMessageResponse> messages = chatService.history(
-                        user.getId(), documentId, user.getRole() == UserRole.ADMIN)
-                .stream()
-                .map(DocumentChatMessageResponse::from)
-                .toList();
+        List<DocumentChatMessageResponse> messages =
+                chatService.history(user.getId(), documentId, user.getRole() == UserRole.ADMIN).stream()
+                        .map(DocumentChatMessageResponse::from)
+                        .toList();
         return ResponseEntity.ok(messages);
     }
 
@@ -75,16 +75,15 @@ public class DocumentChatController {
     public record SendMessageRequest(String content, boolean includeFullText) {}
 
     public record DocumentChatMessageResponse(
-            UUID id,
-            UUID documentId,
-            UUID userId,
-            DocumentChatRole role,
-            String content,
-            OffsetDateTime createdAt) {
+            UUID id, UUID documentId, UUID userId, DocumentChatRole role, String content, OffsetDateTime createdAt) {
         static DocumentChatMessageResponse from(DocumentChatMessage message) {
             return new DocumentChatMessageResponse(
-                    message.id(), message.documentId(), message.userId(),
-                    message.role(), message.content(), message.createdAt());
+                    message.id(),
+                    message.documentId(),
+                    message.userId(),
+                    message.role(),
+                    message.content(),
+                    message.createdAt());
         }
     }
 
@@ -100,4 +99,3 @@ public class DocumentChatController {
         }
     }
 }
-

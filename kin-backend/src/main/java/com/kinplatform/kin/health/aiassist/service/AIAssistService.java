@@ -3,15 +3,15 @@ package com.kinplatform.kin.health.aiassist.service;
 import com.kinplatform.common.ai.AiDisabledException;
 import com.kinplatform.common.ai.config.AiProperties;
 import com.kinplatform.common.ai.config.RedactionMode;
+import com.kinplatform.common.audit.api.AuditService;
+import com.kinplatform.common.audit.domain.AuditAction;
+import com.kinplatform.common.audit.domain.AuditResourceType;
 import com.kinplatform.kin.health.aiassist.api.AIAssistNotFoundException;
 import com.kinplatform.kin.health.aiassist.config.AIAssistProperties;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistRequest;
 import com.kinplatform.kin.health.aiassist.domain.AIAssistType;
 import com.kinplatform.kin.health.aiassist.port.AIAssistRepository;
 import com.kinplatform.kin.health.aiassist.port.AIProviderPort;
-import com.kinplatform.common.audit.api.AuditService;
-import com.kinplatform.common.audit.domain.AuditAction;
-import com.kinplatform.common.audit.domain.AuditResourceType;
 import com.kinplatform.kin.health.documents.domain.ClinicalDocument;
 import com.kinplatform.kin.health.documents.port.ClinicalDocumentRepository;
 import com.kinplatform.kin.health.followup.domain.FollowUpPlan;
@@ -216,9 +216,10 @@ public class AIAssistService {
     @Transactional
     public void delete(UUID userId, UUID requestId) {
         requireEnabled();
-        AIAssistRequest request = assistRepository.findById(requestId)
-                .orElseThrow(() -> new AIAssistNotFoundException(requestId));
-        boolean ownedByUser = request.userId().equals(userId) || request.patientId().equals(userId);
+        AIAssistRequest request =
+                assistRepository.findById(requestId).orElseThrow(() -> new AIAssistNotFoundException(requestId));
+        boolean ownedByUser =
+                request.userId().equals(userId) || request.patientId().equals(userId);
         if (!ownedByUser) {
             throw new AIAssistNotFoundException(requestId);
         }
@@ -266,7 +267,11 @@ public class AIAssistService {
         sb.append("\n### Planes de seguimiento:\n");
         for (FollowUpPlan p : plans) {
             if (!structured) {
-                sb.append("- ").append(p.title()).append(" (").append(p.status()).append(")");
+                sb.append("- ")
+                        .append(p.title())
+                        .append(" (")
+                        .append(p.status())
+                        .append(")");
             } else {
                 sb.append("- Estado: ").append(p.status());
             }
@@ -288,7 +293,11 @@ public class AIAssistService {
         sb.append("\n### Documentos compartidos:\n");
         for (ClinicalDocument d : documents) {
             if (!structured) {
-                sb.append("- ").append(d.fileName()).append(" (").append(d.status()).append(")\n");
+                sb.append("- ")
+                        .append(d.fileName())
+                        .append(" (")
+                        .append(d.status())
+                        .append(")\n");
             } else {
                 sb.append("- Documento [").append(d.status()).append("]\n");
             }
@@ -417,4 +426,3 @@ public class AIAssistService {
                 .formatted(data);
     }
 }
-

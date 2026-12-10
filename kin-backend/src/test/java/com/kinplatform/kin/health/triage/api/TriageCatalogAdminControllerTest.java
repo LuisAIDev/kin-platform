@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kinplatform.kin.health.triage.adapter.HealthDataImporter;
 import com.kinplatform.kin.health.triage.domain.CatalogUpdateResult;
 import com.kinplatform.kin.health.triage.domain.ValidationStatus;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +20,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test de los endpoints administrativos del catálogo (ADR-028, fase de
@@ -42,7 +42,7 @@ class TriageCatalogAdminControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new TriageCatalogAdminController(
+        mockMvc = MockMvcSupport.standalone(new TriageCatalogAdminController(
                         catalogUpdateService, healthDataImporter, coverageReportService))
                 .build();
     }

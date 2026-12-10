@@ -4,13 +4,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kinplatform.test.MockMvcSupport;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class TestVerificationControllerTest {
 
@@ -20,7 +20,8 @@ class TestVerificationControllerTest {
     @BeforeEach
     void setUp() {
         store = new TestVerificationStore();
-        mockMvc = MockMvcBuilders.standaloneSetup(new TestVerificationController(store)).build();
+        mockMvc =
+                MockMvcSupport.standalone(new TestVerificationController(store)).build();
     }
 
     @Test
@@ -77,4 +78,3 @@ class TestVerificationControllerTest {
         org.junit.jupiter.api.Assertions.assertEquals(100, store.size());
     }
 }
-

@@ -1,20 +1,14 @@
 package com.kinplatform.kin.health.common.service;
 
+import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.common.dto.CreateUserConsentRequest;
 import com.kinplatform.kin.health.common.dto.RevokeConsentRequest;
 import com.kinplatform.kin.health.common.dto.UserConsentResponse;
 import com.kinplatform.kin.health.common.entity.UserConsent;
 import com.kinplatform.kin.health.common.repository.UserConsentRepository;
-import com.kinplatform.common.security.AuthenticatedUsers;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -23,6 +17,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -33,12 +32,14 @@ public class ConsentService {
 
     @Transactional
     public UserConsentResponse createOrUpdateConsent(CreateUserConsentRequest request) {
-        User user = userRepository.findById(request.getUserId())
+        User user = userRepository
+                .findById(request.getUserId())
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
 
         checkSelfOrAdmin(user.getId());
 
-        UserConsent.ConsentType consentType = UserConsent.ConsentType.valueOf(request.getConsentType().toUpperCase());
+        UserConsent.ConsentType consentType =
+                UserConsent.ConsentType.valueOf(request.getConsentType().toUpperCase());
 
         // Check if a newer version exists and is active - if so, mark old version as obsolete
         if (request.getAccepted() && request.getVersion() != null) {
@@ -77,12 +78,11 @@ public class ConsentService {
     }
 
     /**
-     * Marks older versions of a consent type as obsolete (accepted=false, revoked) 
+     * Marks older versions of a consent type as obsolete (accepted=false, revoked)
      * when a newer version is accepted.
      */
     private void markOlderVersionsAsObsolete(UUID userId, UserConsent.ConsentType consentType, String newVersion) {
-        List<UserConsent> olderVersions = userConsentRepository.findByUserIdAndConsentType(userId, consentType)
-                .stream()
+        List<UserConsent> olderVersions = userConsentRepository.findByUserIdAndConsentType(userId, consentType).stream()
                 .filter(c -> c.getVersion().compareTo(newVersion) < 0 && c.getAccepted())
                 .toList();
 
@@ -109,15 +109,15 @@ public class ConsentService {
     public Optional<UserConsentResponse> getActiveConsent(UUID userId, String consentType) {
         checkSelfOrAdmin(userId);
         UserConsent.ConsentType type = UserConsent.ConsentType.valueOf(consentType.toUpperCase());
-        return userConsentRepository.findActiveConsent(userId, type)
-                .map(this::toResponse);
+        return userConsentRepository.findActiveConsent(userId, type).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
     public Optional<UserConsentResponse> getActiveConsent(UUID userId, String consentType, String version) {
         checkSelfOrAdmin(userId);
         UserConsent.ConsentType type = UserConsent.ConsentType.valueOf(consentType.toUpperCase());
-        return userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, type, version)
+        return userConsentRepository
+                .findByUserIdAndConsentTypeAndVersion(userId, type, version)
                 .map(this::toResponse);
     }
 
@@ -127,22 +127,25 @@ public class ConsentService {
     @Transactional(readOnly = true)
     public boolean hasActiveConsent(UUID userId, String consentType, String version) {
         UserConsent.ConsentType type = UserConsent.ConsentType.valueOf(consentType.toUpperCase());
-        return userConsentRepository.findByUserIdAndConsentTypeAndVersion(userId, type, version)
+        return userConsentRepository
+                .findByUserIdAndConsentTypeAndVersion(userId, type, version)
                 .map(c -> c.getAccepted() && c.getRevokedAt() == null)
                 .orElse(false);
     }
 
     @Transactional
     public UserConsentResponse revokeConsent(RevokeConsentRequest request) {
-        User user = userRepository.findById(request.getUserId())
+        User user = userRepository
+                .findById(request.getUserId())
                 .orElseThrow(() -> new EntityNotFoundException("User not found"));
 
         checkSelfOrAdmin(user.getId());
 
-        UserConsent.ConsentType consentType = UserConsent.ConsentType.valueOf(request.getConsentType().toUpperCase());
+        UserConsent.ConsentType consentType =
+                UserConsent.ConsentType.valueOf(request.getConsentType().toUpperCase());
 
-        UserConsent consent = userConsentRepository.findByUserIdAndConsentTypeAndVersion(
-                        request.getUserId(), consentType, request.getVersion())
+        UserConsent consent = userConsentRepository
+                .findByUserIdAndConsentTypeAndVersion(request.getUserId(), consentType, request.getVersion())
                 .orElseThrow(() -> new EntityNotFoundException("Consent not found"));
 
         consent.setAccepted(false);
@@ -165,15 +168,16 @@ public class ConsentService {
     private void checkSelfOrAdmin(UUID userId) {
         UUID currentUserId = getCurrentUserId();
         boolean isAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN")
+                        || a.getAuthority().equals("ROLE_ADMIN"));
         if (!currentUserId.equals(userId) && !isAdmin) {
             throw new AccessDeniedException("Not authorized to access this user's consents");
         }
     }
 
     private UUID getCurrentUserId() {
-        return AuthenticatedUsers
-                .require(userRepository, SecurityContextHolder.getContext().getAuthentication())
+        return AuthenticatedUsers.require(
+                        userRepository, SecurityContextHolder.getContext().getAuthentication())
                 .getId();
     }
 
@@ -194,7 +198,7 @@ public class ConsentService {
                 .updatedAt(consent.getUpdatedAt())
                 .build();
     }
-    
+
     /**
      * Generate SHA-256 hash of document content for integrity verification.
      */

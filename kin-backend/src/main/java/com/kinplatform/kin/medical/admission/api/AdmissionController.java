@@ -6,8 +6,6 @@ import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.medical.admission.domain.Patient;
 import com.kinplatform.kin.medical.admission.service.AdmissionService;
-import com.kinplatform.kin.medical.admission.service.PatientAlreadyExistsException;
-import com.kinplatform.kin.medical.admission.service.PatientNotFoundException;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -54,15 +52,16 @@ public class AdmissionController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PHYSICIAN', 'RECEPTIONIST', 'IPS_ADMIN', 'IPS_ENFERMERA', 'IPS_FACTURADOR', 'PATIENT')")
-    public ResponseEntity<PatientResponse> getPatient(
-            Authentication authentication, @PathVariable UUID id) {
+    @PreAuthorize(
+            "hasAnyRole('ADMIN', 'PHYSICIAN', 'RECEPTIONIST', 'IPS_ADMIN', 'IPS_ENFERMERA', 'IPS_FACTURADOR', 'PATIENT')")
+    public ResponseEntity<PatientResponse> getPatient(Authentication authentication, @PathVariable UUID id) {
         User user = requireAuthorizedUser(authentication);
         // PATIENT role can only see their own record
         if (user.getRole() == UserRole.PATIENT && !user.getId().equals(id)) {
             throw new AccessDeniedException("Solo puede consultar su propio registro");
         }
-        return admissionService.findById(id)
+        return admissionService
+                .findById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -89,7 +88,8 @@ public class AdmissionController {
             @RequestParam Patient.DocumentType documentType,
             @RequestParam String documentNumber) {
         requireAuthorizedUser(authentication);
-        return admissionService.findByDocument(documentType, documentNumber)
+        return admissionService
+                .findByDocument(documentType, documentNumber)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -97,9 +97,7 @@ public class AdmissionController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'PHYSICIAN', 'RECEPTIONIST', 'IPS_ADMIN', 'IPS_ENFERMERA')")
     public ResponseEntity<PatientResponse> updatePatient(
-            Authentication authentication,
-            @PathVariable UUID id,
-            @Valid @RequestBody PatientDTO request) {
+            Authentication authentication, @PathVariable UUID id, @Valid @RequestBody PatientDTO request) {
         User user = requireAuthorizedUser(authentication);
         PatientResponse response = admissionService.update(id, request, user.getId());
         return ResponseEntity.ok(response);
@@ -108,9 +106,7 @@ public class AdmissionController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'IPS_ADMIN')")
     public ResponseEntity<Void> deletePatient(
-            Authentication authentication,
-            @PathVariable UUID id,
-            @RequestParam(required = false) String reason) {
+            Authentication authentication, @PathVariable UUID id, @RequestParam(required = false) String reason) {
         User user = requireAuthorizedUser(authentication);
         admissionService.softDelete(id, user.getId(), reason);
         return ResponseEntity.noContent().build();
@@ -118,7 +114,9 @@ public class AdmissionController {
 
     private User requireAuthorizedUser(Authentication authentication) {
         User user = AuthenticatedUsers.require(userRepository, authentication);
-        if (user.getRole() == UserRole.FREE || user.getRole() == UserRole.PREMIUM || user.getRole() == UserRole.FACILITADOR) {
+        if (user.getRole() == UserRole.FREE
+                || user.getRole() == UserRole.PREMIUM
+                || user.getRole() == UserRole.FACILITADOR) {
             throw new AccessDeniedException("Rol no autorizado para operaciones de admisión");
         }
         return user;

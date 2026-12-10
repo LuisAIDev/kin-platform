@@ -1,7 +1,6 @@
 package com.kinplatform.kin.health.telemedicine.api;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -15,20 +14,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.physician.api.RelationshipService;
 import com.kinplatform.kin.health.telemedicine.domain.Appointment;
 import com.kinplatform.kin.health.telemedicine.domain.Appointment.AppointmentStatus;
 import com.kinplatform.kin.health.telemedicine.domain.Message;
 import com.kinplatform.kin.health.telemedicine.port.AppointmentRepository;
 import com.kinplatform.kin.health.telemedicine.port.MessageRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
+import jakarta.servlet.ServletException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import jakarta.servlet.ServletException;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test del endpoint REST de telemedicina con MockMvc (ADR-032).
@@ -80,8 +79,12 @@ class TelemedicineControllerTest {
         lenient().when(authentication.getName()).thenReturn(EMAIL);
         lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
         var messageRepository = mock(MessageRepository.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(
-                        new TelemedicineController(telemedicineService, userRepository, relationshipService, messageRepository, appointmentRepository))
+        mockMvc = MockMvcSupport.standalone(new TelemedicineController(
+                        telemedicineService,
+                        userRepository,
+                        relationshipService,
+                        messageRepository,
+                        appointmentRepository))
                 .setCustomArgumentResolvers(new org.springframework.data.web.PageableHandlerMethodArgumentResolver())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
@@ -210,13 +213,27 @@ class TelemedicineControllerTest {
     void getOrCreateVideoRoom_asParticipant_returnsRoom() throws Exception {
         UUID appointmentId = UUID.randomUUID();
         OffsetDateTime scheduled = OffsetDateTime.now().plusMinutes(30);
-        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(
-                Appointment.of(
-                        appointmentId, USER, OTHER, scheduled, 30, "Control",
-                        AppointmentStatus.CONFIRMADA, OffsetDateTime.now(),
-                        null, "", null, false)));
-        lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(
-                User.builder().id(USER).email(EMAIL).role(UserRole.PATIENT).build()));
+        when(appointmentRepository.findById(appointmentId))
+                .thenReturn(Optional.of(Appointment.of(
+                        appointmentId,
+                        USER,
+                        OTHER,
+                        scheduled,
+                        30,
+                        "Control",
+                        AppointmentStatus.CONFIRMADA,
+                        OffsetDateTime.now(),
+                        null,
+                        "",
+                        null,
+                        false)));
+        lenient()
+                .when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(USER)
+                        .email(EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
 
         mockMvc.perform(post("/health/telemedicine/appointments/{appointmentId}/video-room", appointmentId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -228,46 +245,78 @@ class TelemedicineControllerTest {
                 .andExpect(jsonPath("$.videoUrl").value(Matchers.startsWith("https://meet.jit.si/kin-medical-")));
     }
 
-@Test
+    @Test
     void getOrCreateVideoRoom_asNonParticipant_throwsForbidden() throws Exception {
         UUID appointmentId = UUID.randomUUID();
         OffsetDateTime scheduled = OffsetDateTime.now().plusMinutes(30);
-        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(
-                Appointment.of(
-                        appointmentId, USER, OTHER, scheduled, 30, "Control",
-                        AppointmentStatus.CONFIRMADA, OffsetDateTime.now(),
-                        null, "", null, false)));
-        lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(
-                User.builder().id(UUID.randomUUID()).email("otro@kin.com").role(UserRole.PATIENT).build()));
+        when(appointmentRepository.findById(appointmentId))
+                .thenReturn(Optional.of(Appointment.of(
+                        appointmentId,
+                        USER,
+                        OTHER,
+                        scheduled,
+                        30,
+                        "Control",
+                        AppointmentStatus.CONFIRMADA,
+                        OffsetDateTime.now(),
+                        null,
+                        "",
+                        null,
+                        false)));
+        lenient()
+                .when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(UUID.randomUUID())
+                        .email("otro@kin.com")
+                        .role(UserRole.PATIENT)
+                        .build()));
 
-        assertThrows(ServletException.class, () -> mockMvc.perform(post(
-                        "/health/telemedicine/appointments/{appointmentId}/video-room", appointmentId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .with(request -> {
-                            request.setUserPrincipal(authentication);
-                            return request;
-                        })));
+        assertThrows(
+                ServletException.class,
+                () -> mockMvc.perform(
+                        post("/health/telemedicine/appointments/{appointmentId}/video-room", appointmentId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .with(request -> {
+                                    request.setUserPrincipal(authentication);
+                                    return request;
+                                })));
     }
 
     @Test
     void getOrCreateVideoRoom_outsideTimeWindow_throwsException() throws Exception {
         UUID appointmentId = UUID.randomUUID();
         OffsetDateTime scheduled = OffsetDateTime.now().plusHours(3);
-        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(
-                Appointment.of(
-                        appointmentId, USER, OTHER, scheduled, 30, "Control",
-                        AppointmentStatus.CONFIRMADA, OffsetDateTime.now(),
-                        null, "", null, false)));
-        lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(
-                User.builder().id(USER).email(EMAIL).role(UserRole.PATIENT).build()));
+        when(appointmentRepository.findById(appointmentId))
+                .thenReturn(Optional.of(Appointment.of(
+                        appointmentId,
+                        USER,
+                        OTHER,
+                        scheduled,
+                        30,
+                        "Control",
+                        AppointmentStatus.CONFIRMADA,
+                        OffsetDateTime.now(),
+                        null,
+                        "",
+                        null,
+                        false)));
+        lenient()
+                .when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(USER)
+                        .email(EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
 
-assertThrows(ServletException.class, () -> mockMvc.perform(post(
-                        "/health/telemedicine/appointments/{appointmentId}/video-room", appointmentId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .with(request -> {
-                            request.setUserPrincipal(authentication);
-                            return request;
-                        })));
+        assertThrows(
+                ServletException.class,
+                () -> mockMvc.perform(
+                        post("/health/telemedicine/appointments/{appointmentId}/video-room", appointmentId)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .with(request -> {
+                                    request.setUserPrincipal(authentication);
+                                    return request;
+                                })));
     }
 
     @Test
@@ -275,13 +324,29 @@ assertThrows(ServletException.class, () -> mockMvc.perform(post(
         UUID appointmentId = UUID.randomUUID();
         OffsetDateTime scheduled = OffsetDateTime.now().plusMinutes(30);
         String roomId = "kin-medical-" + UUID.randomUUID().toString().replace("-", "");
-        when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(
-                Appointment.of(
-                        appointmentId, USER, OTHER, scheduled, 30, "Control",
-                        AppointmentStatus.CONFIRMADA, OffsetDateTime.now(),
-                        null, "", null, false, roomId, OffsetDateTime.now())));
-        lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(
-                User.builder().id(USER).email(EMAIL).role(UserRole.PATIENT).build()));
+        when(appointmentRepository.findById(appointmentId))
+                .thenReturn(Optional.of(Appointment.of(
+                        appointmentId,
+                        USER,
+                        OTHER,
+                        scheduled,
+                        30,
+                        "Control",
+                        AppointmentStatus.CONFIRMADA,
+                        OffsetDateTime.now(),
+                        null,
+                        "",
+                        null,
+                        false,
+                        roomId,
+                        OffsetDateTime.now())));
+        lenient()
+                .when(userRepository.findByEmail(EMAIL))
+                .thenReturn(Optional.of(User.builder()
+                        .id(USER)
+                        .email(EMAIL)
+                        .role(UserRole.PATIENT)
+                        .build()));
 
         mockMvc.perform(post("/health/telemedicine/appointments/{appointmentId}/video-room", appointmentId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -293,4 +358,3 @@ assertThrows(ServletException.class, () -> mockMvc.perform(post(
                 .andExpect(jsonPath("$.roomId").value(roomId));
     }
 }
-

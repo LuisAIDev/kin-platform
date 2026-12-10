@@ -11,13 +11,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.platform.export.application.ExportOptions;
 import com.kinplatform.platform.export.application.ExportResult;
 import com.kinplatform.platform.export.application.ProjectExportService;
 import com.kinplatform.platform.export.model.ExportFormat;
 import com.kinplatform.platform.export.model.ExportMode;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.test.MockMvcSupport;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
@@ -29,7 +30,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -41,7 +41,7 @@ class ProjectExportControllerTest {
     private final ProjectExportService exportService = mock(ProjectExportService.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final Authentication auth = mock(Authentication.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
+    private final MockMvc mockMvc = MockMvcSupport.standalone(
                     new ProjectExportController(exportService, userRepository))
             .build();
 
@@ -176,6 +176,3 @@ class ProjectExportControllerTest {
                 .andExpect(status().isBadRequest());
     }
 }
-
-
-

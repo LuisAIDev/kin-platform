@@ -1,15 +1,5 @@
 package com.kinplatform.kin.medical.billing.fev;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.util.UUID;
-
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -18,6 +8,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kinplatform.test.MockMvcSupport;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.web.servlet.MockMvc;
+
 @ExtendWith(MockitoExtension.class)
 class FevRipsControllerTest {
 
@@ -25,7 +23,7 @@ class FevRipsControllerTest {
     private FevRipsService fevRipsService;
 
     private MockMvc mockMvc() {
-        return MockMvcBuilders.standaloneSetup(new FevRipsController(fevRipsService)).build();
+        return MockMvcSupport.standalone(new FevRipsController(fevRipsService)).build();
     }
 
     @Test
@@ -34,7 +32,8 @@ class FevRipsControllerTest {
         FevRipsInvoice invoice = invoice(FevRipsInvoice.InvoiceStatus.DRAFT);
         when(fevRipsService.generateInvoiceFromBatch(batchId)).thenReturn(invoice);
 
-        mockMvc().perform(post("/billing/fev-rips/generate/{batchId}", batchId))
+        mockMvc()
+                .perform(post("/billing/fev-rips/generate/{batchId}", batchId))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.invoiceNumber").value("FEV0000000001"));
     }
@@ -45,7 +44,8 @@ class FevRipsControllerTest {
         FevRipsInvoice invoice = invoice(FevRipsInvoice.InvoiceStatus.SIGNED);
         when(fevRipsService.sign(id)).thenReturn(invoice);
 
-        mockMvc().perform(post("/billing/fev-rips/{id}/sign", id))
+        mockMvc()
+                .perform(post("/billing/fev-rips/{id}/sign", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SIGNED"));
     }
@@ -56,7 +56,8 @@ class FevRipsControllerTest {
         FevRipsInvoice invoice = invoice(FevRipsInvoice.InvoiceStatus.ACCEPTED);
         when(fevRipsService.sendToDian(id)).thenReturn(invoice);
 
-        mockMvc().perform(post("/billing/fev-rips/{id}/send", id))
+        mockMvc()
+                .perform(post("/billing/fev-rips/{id}/send", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
     }
@@ -67,7 +68,8 @@ class FevRipsControllerTest {
         FevRipsInvoice invoice = invoice(FevRipsInvoice.InvoiceStatus.CONTINGENCY);
         when(fevRipsService.getStatus(id)).thenReturn(invoice);
 
-        mockMvc().perform(get("/billing/fev-rips/{id}/status", id))
+        mockMvc()
+                .perform(get("/billing/fev-rips/{id}/status", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONTINGENCY"));
     }
@@ -78,8 +80,8 @@ class FevRipsControllerTest {
         FevRipsInvoice invoice = invoice(FevRipsInvoice.InvoiceStatus.CONTINGENCY);
         when(fevRipsService.enterContingency(eq(id), anyString())).thenReturn(invoice);
 
-        mockMvc().perform(post("/billing/fev-rips/{id}/contingency", id)
-                        .param("reason", "DIAN caida"))
+        mockMvc()
+                .perform(post("/billing/fev-rips/{id}/contingency", id).param("reason", "DIAN caida"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONTINGENCY"));
     }
@@ -94,4 +96,3 @@ class FevRipsControllerTest {
                 .build();
     }
 }
-

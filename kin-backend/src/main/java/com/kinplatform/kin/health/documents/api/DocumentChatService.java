@@ -4,16 +4,16 @@ import com.kinplatform.common.ai.AIRequest;
 import com.kinplatform.common.ai.AIResponder;
 import com.kinplatform.common.ai.AiDisabledException;
 import com.kinplatform.common.ai.config.AiProperties;
-import com.kinplatform.common.context.Message;
 import com.kinplatform.common.audit.api.AuditService;
 import com.kinplatform.common.audit.domain.AuditAction;
 import com.kinplatform.common.audit.domain.AuditResourceType;
+import com.kinplatform.common.context.Message;
+import com.kinplatform.kin.health.common.service.ConsentService;
 import com.kinplatform.kin.health.documents.config.DocumentProperties;
 import com.kinplatform.kin.health.documents.domain.ClinicalDocument;
 import com.kinplatform.kin.health.documents.domain.DocumentChatMessage;
 import com.kinplatform.kin.health.documents.domain.DocumentChatRole;
 import com.kinplatform.kin.health.documents.port.DocumentChatRepository;
-import com.kinplatform.kin.health.common.service.ConsentService;
 import com.kinplatform.kin.health.verification.WhoVerificationService;
 import com.kinplatform.kin.health.verification.domain.ClinicalVerification;
 import com.kinplatform.kin.health.verification.domain.VerificationStatus;
@@ -46,6 +46,7 @@ public class DocumentChatService {
 
     /** Contrato de chat compartido (idéntico al chat de proyectos: 10.000 caracteres). */
     private static final int MAX_MESSAGE_LENGTH = 10_000;
+
     private static final int HISTORY_WINDOW = 30;
     private static final int MAX_CONTEXT_CHARS = 60_000;
 
@@ -88,16 +89,14 @@ public class DocumentChatService {
     }
 
     @Transactional
-    public ChatTurn sendMessage(
-            UUID userId, UUID documentId, boolean admin, String content, boolean includeFullText) {
+    public ChatTurn sendMessage(UUID userId, UUID documentId, boolean admin, String content, boolean includeFullText) {
         requireEnabled();
         String message = content == null ? "" : content.trim();
         if (message.isEmpty()) {
             throw new IllegalArgumentException("El mensaje no puede estar vacío");
         }
         if (message.length() > MAX_MESSAGE_LENGTH) {
-            throw new IllegalArgumentException("El mensaje no puede superar los "
-                    + MAX_MESSAGE_LENGTH + " caracteres");
+            throw new IllegalArgumentException("El mensaje no puede superar los " + MAX_MESSAGE_LENGTH + " caracteres");
         }
 
         ClinicalDocument document = documentService.requireAccessibleDocument(documentId, userId, admin);
@@ -117,12 +116,17 @@ public class DocumentChatService {
             assistantContent = aiResponder.respond(request);
         }
 
-        DocumentChatMessage userMessage = chatRepository.save(DocumentChatMessage.of(
-                documentId, userId, DocumentChatRole.USER, message));
-        DocumentChatMessage assistantMessage = chatRepository.save(DocumentChatMessage.of(
-                documentId, userId, DocumentChatRole.ASSISTANT, assistantContent));
-        auditService.logAccess(userId, AuditAction.AI_ANALYZE_DOCUMENT, AuditResourceType.DOCUMENTO,
-                documentId, document.patientId(), Map.of("fileName", document.fileName()));
+        DocumentChatMessage userMessage =
+                chatRepository.save(DocumentChatMessage.of(documentId, userId, DocumentChatRole.USER, message));
+        DocumentChatMessage assistantMessage = chatRepository.save(
+                DocumentChatMessage.of(documentId, userId, DocumentChatRole.ASSISTANT, assistantContent));
+        auditService.logAccess(
+                userId,
+                AuditAction.AI_ANALYZE_DOCUMENT,
+                AuditResourceType.DOCUMENTO,
+                documentId,
+                document.patientId(),
+                Map.of("fileName", document.fileName()));
         log.info("DocumentChatService: turno de análisis sobre documento {} por usuario {}", documentId, userId);
         return new ChatTurn(userMessage, assistantMessage, verificationStatus);
     }
@@ -142,8 +146,7 @@ public class DocumentChatService {
     }
 
     private String buildSystemPrompt(
-            ClinicalDocument document, String extractedText, ClinicalVerification verification,
-            boolean shareFullText) {
+            ClinicalDocument document, String extractedText, ClinicalVerification verification, boolean shareFullText) {
         String text = truncate(extractedText, MAX_CONTEXT_CHARS);
         StringBuilder prompt = new StringBuilder();
         prompt.append("Eres el asistente de análisis de documentos de KIN Salud. ")
@@ -161,7 +164,8 @@ public class DocumentChatService {
             prompt.append('\n');
 
             prompt.append("## CONTENIDO EXTRAÍDO DEL DOCUMENTO (única fuente de valores)\n")
-                    .append(text).append("\n\n");
+                    .append(text)
+                    .append("\n\n");
         } else {
             prompt.append("## CONTENIDO DEL DOCUMENTO\n")
                     .append("Por configuración de privacidad NO se comparte el contenido íntegro del documento ")
@@ -173,7 +177,8 @@ public class DocumentChatService {
         prompt.append(whoVerificationService.promptSection(verification)).append('\n');
 
         prompt.append("## REGLAS OBLIGATORIAS\n")
-                .append("1. Responde en español, con lenguaje sencillo y empático. NO uses markdown (sin #, **, |, tablas). ")
+                .append(
+                        "1. Responde en español, con lenguaje sencillo y empático. NO uses markdown (sin #, **, |, tablas). ")
                 .append("Usa TEXTO PLANO con secciones claras y saltos de línea.\n")
                 .append("2. Usa ÚNICAMENTE los valores y datos presentes en el contenido extraído. ")
                 .append("NUNCA inventes valores, unidades ni resultados.\n")
@@ -208,9 +213,8 @@ public class DocumentChatService {
     private static List<Message> toHistory(List<DocumentChatMessage> prior) {
         int from = Math.max(0, prior.size() - HISTORY_WINDOW);
         return prior.subList(from, prior.size()).stream()
-                .map(m -> m.role() == DocumentChatRole.USER
-                        ? Message.user(m.content())
-                        : Message.assistant(m.content()))
+                .map(m ->
+                        m.role() == DocumentChatRole.USER ? Message.user(m.content()) : Message.assistant(m.content()))
                 .toList();
     }
 
@@ -222,8 +226,8 @@ public class DocumentChatService {
     }
 
     private boolean requireFullTextConsent(ClinicalDocument document) {
-        boolean hasConsent = consentService != null
-                && consentService.hasActiveConsent(document.patientId(), "HEALTH_DATA");
+        boolean hasConsent =
+                consentService != null && consentService.hasActiveConsent(document.patientId(), "HEALTH_DATA");
         if (!hasConsent) {
             throw new DocumentFullTextConsentRequiredException();
         }
@@ -241,10 +245,5 @@ public class DocumentChatService {
 
     /** Resultado de un turno: mensajes persistidos + estado de la verificación OMS. */
     public record ChatTurn(
-            DocumentChatMessage userMessage,
-            DocumentChatMessage assistantMessage,
-            String verificationStatus) {}
+            DocumentChatMessage userMessage, DocumentChatMessage assistantMessage, String verificationStatus) {}
 }
-
-
-

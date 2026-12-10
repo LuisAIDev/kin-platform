@@ -16,6 +16,7 @@ import com.kinplatform.common.pricing.dto.PricingPlanResponse;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -28,7 +29,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 @ExtendWith(MockitoExtension.class)
 class PricingPlanControllerTest {
@@ -46,7 +46,7 @@ class PricingPlanControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new PricingPlanController(pricingPlanService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new PricingPlanController(pricingPlanService, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

@@ -1,6 +1,17 @@
 package com.kinplatform.platform.project;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.kinplatform.common.GlobalExceptionHandler;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.platform.reporting.report.ReportRepository;
 import com.kinplatform.platform.reporting.report.model.ConsultingReport;
 import com.kinplatform.platform.reporting.report.model.ExecutiveSummary;
@@ -15,9 +26,12 @@ import com.kinplatform.platform.reporting.report.model.ReportMetadata;
 import com.kinplatform.platform.reporting.report.model.RisksSection;
 import com.kinplatform.platform.reporting.report.model.ScoresSection;
 import com.kinplatform.platform.reporting.report.model.SourcesSection;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,21 +40,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
 class ProjectReportControllerTest {
@@ -64,13 +63,17 @@ class ProjectReportControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders
-                .standaloneSetup(new ProjectReportController(reportRepository, projectRepository, userRepository))
+        mockMvc = MockMvcSupport.standalone(
+                        new ProjectReportController(reportRepository, projectRepository, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
         ownedProject = Project.builder()
                 .id(PROJECT_ID)
-                .user(User.builder().id(USER_ID).email(EMAIL).role(UserRole.FREE).build())
+                .user(User.builder()
+                        .id(USER_ID)
+                        .email(EMAIL)
+                        .role(UserRole.FREE)
+                        .build())
                 .title("Proyecto")
                 .status(ProjectStatus.DRAFT)
                 .build();
@@ -83,7 +86,10 @@ class ProjectReportControllerTest {
     private void stubUser() {
         when(userRepository.findByEmail(EMAIL))
                 .thenReturn(Optional.of(User.builder()
-                        .id(USER_ID).email(EMAIL).role(UserRole.FREE).build()));
+                        .id(USER_ID)
+                        .email(EMAIL)
+                        .role(UserRole.FREE)
+                        .build()));
     }
 
     private void stubOwnedProject() {
@@ -102,8 +108,8 @@ class ProjectReportControllerTest {
                 .innovation(InnovationSection.empty())
                 .nextSteps(NextStepsSection.empty())
                 .sources(SourcesSection.empty())
-                .metadata(new ReportMetadata("v1", "2.0.0-alpha.1", OffsetDateTime.now(),
-                        "ReportEngine", Map.of(), 80.0, 0.85, List.of()))
+                .metadata(new ReportMetadata(
+                        "v1", "2.0.0-alpha.1", OffsetDateTime.now(), "ReportEngine", Map.of(), 80.0, 0.85, List.of()))
                 .build();
     }
 
@@ -114,8 +120,7 @@ class ProjectReportControllerTest {
         when(reportRepository.findLatest(PROJECT_ID))
                 .thenReturn(Optional.of(new ReportRepository.StoredReport(3, report())));
 
-        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID)
-                        .principal(principal()))
+        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID).principal(principal()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.projectId").value(PROJECT_ID.toString()))
                 .andExpect(jsonPath("$.version").value(3))
@@ -131,8 +136,7 @@ class ProjectReportControllerTest {
         stubOwnedProject();
         when(reportRepository.findLatest(PROJECT_ID)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID)
-                        .principal(principal()))
+        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID).principal(principal()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").exists());
     }
@@ -158,14 +162,16 @@ class ProjectReportControllerTest {
         stubUser();
         var other = Project.builder()
                 .id(PROJECT_ID)
-                .user(User.builder().id(UUID.randomUUID()).email("other@kin.test")
-                        .role(UserRole.FREE).build())
+                .user(User.builder()
+                        .id(UUID.randomUUID())
+                        .email("other@kin.test")
+                        .role(UserRole.FREE)
+                        .build())
                 .title("Ajeno")
                 .build();
         when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.of(other));
 
-        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID)
-                        .principal(principal()))
+        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID).principal(principal()))
                 .andExpect(status().isNotFound());
     }
 
@@ -174,8 +180,7 @@ class ProjectReportControllerTest {
         stubUser();
         when(projectRepository.findById(PROJECT_ID)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID)
-                        .principal(principal()))
+        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID).principal(principal()))
                 .andExpect(status().isNotFound());
     }
 
@@ -183,12 +188,12 @@ class ProjectReportControllerTest {
     void listReports_deberiaDevolverMetadataDeVersiones() throws Exception {
         stubUser();
         stubOwnedProject();
-        when(reportRepository.listVersions(PROJECT_ID)).thenReturn(List.of(
-                new ReportRepository.ReportVersionInfo(1, UUID.randomUUID(), "v1", OffsetDateTime.now()),
-                new ReportRepository.ReportVersionInfo(2, UUID.randomUUID(), "v1", OffsetDateTime.now())));
+        when(reportRepository.listVersions(PROJECT_ID))
+                .thenReturn(List.of(
+                        new ReportRepository.ReportVersionInfo(1, UUID.randomUUID(), "v1", OffsetDateTime.now()),
+                        new ReportRepository.ReportVersionInfo(2, UUID.randomUUID(), "v1", OffsetDateTime.now())));
 
-        mockMvc.perform(get("/projects/{id}/reports", PROJECT_ID)
-                        .principal(principal()))
+        mockMvc.perform(get("/projects/{id}/reports", PROJECT_ID).principal(principal()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].version").value(1))
                 .andExpect(jsonPath("$[1].version").value(2))
@@ -197,16 +202,10 @@ class ProjectReportControllerTest {
 
     @Test
     void getReport_sinAutenticacion_deberiaRequerirUsuario() throws Exception {
-        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID)
-                        .contentType(MediaType.APPLICATION_JSON))
+        mockMvc.perform(get("/projects/{id}/report", PROJECT_ID).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
 
-        verify(reportRepository, org.mockito.Mockito.never())
-                .findLatest(any());
-        verify(projectRepository, org.mockito.Mockito.never())
-                .findById(eq(PROJECT_ID));
+        verify(reportRepository, org.mockito.Mockito.never()).findLatest(any());
+        verify(projectRepository, org.mockito.Mockito.never()).findById(eq(PROJECT_ID));
     }
 }
-
-
-

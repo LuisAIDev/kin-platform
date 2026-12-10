@@ -9,7 +9,7 @@ import com.kinplatform.kin.health.telemedicine.domain.Appointment.AppointmentSta
 import com.kinplatform.kin.health.telemedicine.domain.Message;
 import com.kinplatform.kin.health.telemedicine.port.AppointmentRepository;
 import com.kinplatform.kin.health.telemedicine.port.MessageRepository;
-import com.kinplatform.test.PostgresTestSupport;
+import com.kinplatform.test.AbstractJpaIntegrationTest;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class JpaTelemedicineRepositoryIntegrationTest extends PostgresTestSupport {
+class JpaTelemedicineRepositoryIntegrationTest extends AbstractJpaIntegrationTest {
 
     @Autowired
     private MessageRepository messageRepository;
@@ -36,8 +36,8 @@ class JpaTelemedicineRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void mensaje_deberiaPersistirConCifradoEnReposo() {
-        UUID sender = UUID.randomUUID();
-        UUID receiver = UUID.randomUUID();
+        UUID sender = physicianId;
+        UUID receiver = patientId;
         Message message = Message.of(
                 UUID.randomUUID(),
                 sender,
@@ -61,8 +61,8 @@ class JpaTelemedicineRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void mensajesNoLeidos_deberianContarsePorReceptor() {
-        UUID sender = UUID.randomUUID();
-        UUID receiver = UUID.randomUUID();
+        UUID sender = physicianId;
+        UUID receiver = patientId;
         UUID conversation = Message.conversationIdOf(sender, receiver);
         messageRepository.save(
                 Message.of(UUID.randomUUID(), sender, receiver, conversation, "m1", false, OffsetDateTime.now()));
@@ -78,8 +78,8 @@ class JpaTelemedicineRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void cita_deberiaPersistirYListarPorPacienteYMedico() {
-        UUID patient = UUID.randomUUID();
-        UUID physician = UUID.randomUUID();
+        UUID patient = patientId;
+        UUID physician = physicianId;
         Appointment appointment = Appointment.of(
                 UUID.randomUUID(),
                 patient,
@@ -104,8 +104,8 @@ class JpaTelemedicineRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void citaActualizada_deberiaPersistirNuevoEstado() {
-        UUID patient = UUID.randomUUID();
-        UUID physician = UUID.randomUUID();
+        UUID patient = patientId;
+        UUID physician = physicianId;
         Appointment appointment = Appointment.of(
                 UUID.randomUUID(),
                 patient,

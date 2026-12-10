@@ -1,9 +1,21 @@
 package com.kinplatform.kin.medical.billing.authorization;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.kinplatform.common.security.TenantContext;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,20 +27,6 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -66,7 +64,7 @@ class MipresControllerTest {
         auth = new UsernamePasswordAuthenticationToken(userEmail, null);
 
         var controller = new MipresController(mipresService, userRepository);
-        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+        mockMvc = MockMvcSupport.standalone(controller).build();
     }
 
     @Test
@@ -81,19 +79,22 @@ class MipresControllerTest {
                 .patientId(patientId)
                 .prescriptionNumber(authNumber)
                 .prescriptionDate(LocalDate.now())
-                .status(com.kinplatform.kin.medical.billing.authorization.MipresPrescription.PrescriptionStatus.AUTHORIZED)
+                .status(
+                        com.kinplatform.kin.medical.billing.authorization.MipresPrescription.PrescriptionStatus
+                                .AUTHORIZED)
                 .cupsCode("890201")
                 .build();
 
-        when(mipresService.createPrescription(eq(auth), any()))
-                .thenReturn(prescription);
+        when(mipresService.createPrescription(eq(auth), any())).thenReturn(prescription);
 
         mockMvc.perform(post("/billing/mipres/prescriptions")
                         .principal(auth)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                             {"authorizationNumber":"AUTH-2024-001","contractId":"%s","patientId":"%s"}
-                            """.formatted(contractId, patientId)))
+                            """
+                                        .formatted(contractId, patientId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.prescriptionNumber").value(authNumber))
                 .andExpect(jsonPath("$.status").value("AUTHORIZED"));
@@ -105,11 +106,12 @@ class MipresControllerTest {
         var prescription = com.kinplatform.kin.medical.billing.authorization.MipresPrescription.builder()
                 .id(prescriptionId)
                 .prescriptionNumber("AUTH-2024-001")
-                .status(com.kinplatform.kin.medical.billing.authorization.MipresPrescription.PrescriptionStatus.AUTHORIZED)
+                .status(
+                        com.kinplatform.kin.medical.billing.authorization.MipresPrescription.PrescriptionStatus
+                                .AUTHORIZED)
                 .build();
 
-        when(mipresService.getPrescription(prescriptionId))
-                .thenReturn(Optional.of(prescription));
+        when(mipresService.getPrescription(prescriptionId)).thenReturn(Optional.of(prescription));
 
         mockMvc.perform(get("/billing/mipres/prescriptions/{id}", prescriptionId)
                         .principal(auth))
@@ -131,14 +133,14 @@ class MipresControllerTest {
         var prescription = com.kinplatform.kin.medical.billing.authorization.MipresPrescription.builder()
                 .id(UUID.randomUUID())
                 .prescriptionNumber("AUTH-2024-001")
-                .status(com.kinplatform.kin.medical.billing.authorization.MipresPrescription.PrescriptionStatus.AUTHORIZED)
+                .status(
+                        com.kinplatform.kin.medical.billing.authorization.MipresPrescription.PrescriptionStatus
+                                .AUTHORIZED)
                 .build();
 
-        when(mipresService.getPrescriptions(any(), any(), any()))
-                .thenReturn(List.of(prescription));
+        when(mipresService.getPrescriptions(any(), any(), any())).thenReturn(List.of(prescription));
 
-        mockMvc.perform(get("/billing/mipres/prescriptions")
-                        .principal(auth))
+        mockMvc.perform(get("/billing/mipres/prescriptions").principal(auth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].prescriptionNumber").value("AUTH-2024-001"));
     }
@@ -154,15 +156,16 @@ class MipresControllerTest {
                 .status(com.kinplatform.kin.medical.billing.authorization.MipresSupply.SupplyStatus.REPORTED)
                 .build();
 
-        when(mipresService.reportSupply(eq(auth), any()))
-                .thenReturn(supply);
+        when(mipresService.reportSupply(eq(auth), any())).thenReturn(supply);
 
         mockMvc.perform(post("/billing/mipres/supplies")
                         .principal(auth)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
+                        .content(
+                                """
                             {"authorizationNumber":"AUTH-2024-001","cupsCode":"890201","quantity":5,"value":50000,"unitValueCop":10000,"batchNumber":"LOTE-123","expirationDate":"%s"}
-                            """.formatted(LocalDate.now().plusMonths(12))))
+                            """
+                                        .formatted(LocalDate.now().plusMonths(12))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.supplyId").value(supplyId));
     }
@@ -175,8 +178,7 @@ class MipresControllerTest {
                 .status(com.kinplatform.kin.medical.billing.authorization.MipresSupply.SupplyStatus.ANULLED)
                 .build();
 
-        when(mipresService.anularSupply(eq(auth), eq(supplyId), anyString()))
-                .thenReturn(supply);
+        when(mipresService.anularSupply(eq(auth), eq(supplyId), anyString())).thenReturn(supply);
 
         mockMvc.perform(put("/billing/mipres/supplies/{id}/anular", supplyId)
                         .principal(auth)
@@ -193,11 +195,9 @@ class MipresControllerTest {
                 .status(com.kinplatform.kin.medical.billing.authorization.MipresSupply.SupplyStatus.REPORTED)
                 .build();
 
-        when(mipresService.getSupplies(any(), any(), any(), any()))
-                .thenReturn(List.of(supply));
+        when(mipresService.getSupplies(any(), any(), any(), any())).thenReturn(List.of(supply));
 
-        mockMvc.perform(get("/billing/mipres/supplies")
-                        .principal(auth))
+        mockMvc.perform(get("/billing/mipres/supplies").principal(auth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].prescriptionNumber").value("AUTH-2024-001"));
     }
@@ -213,5 +213,3 @@ class MipresControllerTest {
                 .andExpect(jsonPath("$.byStatus").exists());
     }
 }
-
-

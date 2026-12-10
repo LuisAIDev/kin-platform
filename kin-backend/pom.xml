@@ -316,6 +316,12 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
+                <configuration>
+                    <!-- Congela las violaciones históricas (ver pmd-baseline.properties).
+                         El plugin PMD de Maven no soporta baselineFile XML; su equivalente
+                         oficial es excludeFromFailureFile (FQCN=Regla1,Regla2). -->
+                    <excludeFromFailureFile>${project.basedir}/pmd-baseline.properties</excludeFromFailureFile>
+                </configuration>
                 <executions>
                     <execution>
                         <id>pmd-check</id>

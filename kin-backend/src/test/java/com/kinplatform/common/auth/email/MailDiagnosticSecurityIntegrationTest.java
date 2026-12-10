@@ -33,8 +33,7 @@ class MailDiagnosticSecurityIntegrationTest extends PostgresTestSupport {
 
     @Test
     void diagnostic_sinAutenticacion_devuelve403() throws Exception {
-        mockMvc.perform(get(DIAGNOSTIC_PATH).param("to", "test@kin.test"))
-                .andExpect(status().isForbidden());
+        mockMvc.perform(get(DIAGNOSTIC_PATH).param("to", "test@kin.test")).andExpect(status().isForbidden());
     }
 
     @Test
@@ -44,7 +43,6 @@ class MailDiagnosticSecurityIntegrationTest extends PostgresTestSupport {
                 .thenReturn(new MailDiagnosticService.DiagnosticResult(
                         Map.of("enabled", false), false, null, false, null, List.of()));
 
-        mockMvc.perform(get(DIAGNOSTIC_PATH).param("to", "test@kin.test"))
-                .andExpect(status().isOk());
+        mockMvc.perform(get(DIAGNOSTIC_PATH).param("to", "test@kin.test")).andExpect(status().isOk());
     }
 }

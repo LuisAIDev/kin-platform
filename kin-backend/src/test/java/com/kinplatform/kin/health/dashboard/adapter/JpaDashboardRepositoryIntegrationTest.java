@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kinplatform.kin.health.dashboard.domain.PatientProfile;
 import com.kinplatform.kin.health.dashboard.domain.Reminder;
-import com.kinplatform.test.PostgresTestSupport;
+import com.kinplatform.test.AbstractJpaIntegrationTest;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class JpaDashboardRepositoryIntegrationTest extends PostgresTestSupport {
+class JpaDashboardRepositoryIntegrationTest extends AbstractJpaIntegrationTest {
 
     @Autowired
     private JpaDashboardRepository dashboardRepository;
@@ -31,7 +31,7 @@ class JpaDashboardRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void perfil_deberiaGuardarYRecuperar() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = patientId;
         PatientProfile profile = PatientProfile.of(
                 userId, List.of("fumador", "diabetes"), List.of("hipertensión"), OffsetDateTime.now());
 
@@ -53,7 +53,7 @@ class JpaDashboardRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void reminder_deberiaGuardarYListarActivos() {
-        UUID userId = UUID.randomUUID();
+        UUID userId = patientId;
         Reminder reminder = Reminder.of(
                 UUID.randomUUID(),
                 userId,

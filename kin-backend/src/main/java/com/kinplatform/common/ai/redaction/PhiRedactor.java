@@ -21,22 +21,14 @@ public class PhiRedactor {
     private static final String DOC_TOKEN = "[[DOC]]";
     private static final String DATE_TOKEN = "[[DATE]]";
 
-    private static final Pattern EMAIL =
-            Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
-    private static final Pattern DATE =
-            Pattern.compile("(?<!\\d)\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}(?!\\d)");
-    private static final Pattern PHONE_INTERNATIONAL =
-            Pattern.compile("\\+\\d[\\d\\s().-]{7,}\\d");
-    private static final Pattern PHONE_PARENTHESIZED =
-            Pattern.compile("\\(\\d{2,4}\\)\\s?\\d{3,4}[\\s.-]?\\d{3,4}");
-    private static final Pattern PHONE_GROUPED =
-            Pattern.compile("(?<!\\d)\\d{3}[\\s.-]\\d{3}[\\s.-]\\d{3,4}(?!\\d)");
-    private static final Pattern NIF =
-            Pattern.compile("(?<![A-Za-z0-9])\\d{8}[A-Za-z](?![A-Za-z0-9])");
-    private static final Pattern NIE =
-            Pattern.compile("(?<![A-Za-z0-9])[XYZxyz]\\d{7}[A-Za-z](?![A-Za-z0-9])");
-    private static final Pattern DOC_NUMBER =
-            Pattern.compile("(?<!\\d)\\d{7,12}(?!\\d)");
+    private static final Pattern EMAIL = Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b");
+    private static final Pattern DATE = Pattern.compile("(?<!\\d)\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}(?!\\d)");
+    private static final Pattern PHONE_INTERNATIONAL = Pattern.compile("\\+\\d[\\d\\s().-]{7,}\\d");
+    private static final Pattern PHONE_PARENTHESIZED = Pattern.compile("\\(\\d{2,4}\\)\\s?\\d{3,4}[\\s.-]?\\d{3,4}");
+    private static final Pattern PHONE_GROUPED = Pattern.compile("(?<!\\d)\\d{3}[\\s.-]\\d{3}[\\s.-]\\d{3,4}(?!\\d)");
+    private static final Pattern NIF = Pattern.compile("(?<![A-Za-z0-9])\\d{8}[A-Za-z](?![A-Za-z0-9])");
+    private static final Pattern NIE = Pattern.compile("(?<![A-Za-z0-9])[XYZxyz]\\d{7}[A-Za-z](?![A-Za-z0-9])");
+    private static final Pattern DOC_NUMBER = Pattern.compile("(?<!\\d)\\d{7,12}(?!\\d)");
 
     public String redact(String text) {
         if (text == null || text.isBlank()) {

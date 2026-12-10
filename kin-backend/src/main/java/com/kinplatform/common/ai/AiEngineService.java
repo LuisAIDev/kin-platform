@@ -44,8 +44,8 @@ public class AiEngineService implements AIResponder {
         log.info(
                 "=== CALLING AI PROVIDER === historySize={}",
                 effective.history() != null ? effective.history().size() : 0);
-        var response = providerRouter.routeBlocking(
-                effective.history(), effective.userMessage(), effective.systemPrompt());
+        var response =
+                providerRouter.routeBlocking(effective.history(), effective.userMessage(), effective.systemPrompt());
         if (response == null || response.isBlank()) {
             log.warn("=== ALL PROVIDERS FAILED === returning unavailable message");
             return AI_UNAVAILABLE_MESSAGE;
@@ -89,8 +89,6 @@ public class AiEngineService implements AIResponder {
                         .map(m -> new Message(m.role(), phiRedactor.redact(m.content())))
                         .toList();
         return new AIRequest(
-                history,
-                phiRedactor.redact(request.userMessage()),
-                phiRedactor.redact(request.systemPrompt()));
+                history, phiRedactor.redact(request.userMessage()), phiRedactor.redact(request.systemPrompt()));
     }
 }

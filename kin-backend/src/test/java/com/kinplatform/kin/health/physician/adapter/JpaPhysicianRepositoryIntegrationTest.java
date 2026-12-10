@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kinplatform.kin.health.physician.domain.ClinicalAlert;
 import com.kinplatform.kin.health.physician.domain.PhysicianPatientAssignment;
-import com.kinplatform.test.PostgresTestSupport;
+import com.kinplatform.test.AbstractJpaIntegrationTest;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-class JpaPhysicianRepositoryIntegrationTest extends PostgresTestSupport {
+class JpaPhysicianRepositoryIntegrationTest extends AbstractJpaIntegrationTest {
 
     @Autowired
     private JpaPhysicianPatientRepository patientRepository;
@@ -33,9 +33,6 @@ class JpaPhysicianRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void asignacion_deberiaGuardarYConsultar() {
-        UUID physicianId = UUID.randomUUID();
-        UUID patientId = UUID.randomUUID();
-
         patientRepository.assign(PhysicianPatientAssignment.of(physicianId, patientId, OffsetDateTime.now()));
 
         assertTrue(patientRepository.isAssigned(physicianId, patientId));
@@ -58,8 +55,6 @@ class JpaPhysicianRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void alerta_deberiaGuardarYListarActivas() {
-        UUID physicianId = UUID.randomUUID();
-        UUID patientId = UUID.randomUUID();
         ClinicalAlert alert = ClinicalAlert.of(
                 UUID.randomUUID(),
                 patientId,
@@ -82,8 +77,6 @@ class JpaPhysicianRepositoryIntegrationTest extends PostgresTestSupport {
     @Test
     @Transactional
     void alertaAcknowledged_deberiaNoAparecerComoActiva() {
-        UUID physicianId = UUID.randomUUID();
-        UUID patientId = UUID.randomUUID();
         ClinicalAlert alert = ClinicalAlert.of(
                 UUID.randomUUID(),
                 patientId,

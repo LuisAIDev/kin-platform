@@ -12,12 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kinplatform.common.GlobalExceptionHandler;
-import com.kinplatform.kin.health.scheduling.domain.PhysicianAvailability;
-import com.kinplatform.kin.health.telemedicine.domain.Appointment;
-import com.kinplatform.kin.health.telemedicine.domain.Appointment.AppointmentStatus;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.common.user.UserRole;
+import com.kinplatform.kin.health.scheduling.domain.PhysicianAvailability;
+import com.kinplatform.kin.health.telemedicine.domain.Appointment;
+import com.kinplatform.kin.health.telemedicine.domain.Appointment.AppointmentStatus;
+import com.kinplatform.test.MockMvcSupport;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -36,7 +37,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test de los endpoints REST de agenda y disponibilidad (ADR-034) con MockMvc.
@@ -66,19 +66,21 @@ class SchedulingControllerTest {
     @BeforeEach
     void setUp() {
         lenient().when(authentication.getName()).thenReturn(PHYSICIAN_EMAIL);
-        lenient().when(userRepository.findByEmail(PHYSICIAN_EMAIL))
+        lenient()
+                .when(userRepository.findByEmail(PHYSICIAN_EMAIL))
                 .thenReturn(Optional.of(User.builder()
                         .id(PHYSICIAN)
                         .email(PHYSICIAN_EMAIL)
                         .role(UserRole.PHYSICIAN)
                         .build()));
-        lenient().when(userRepository.findByEmail(PATIENT_EMAIL))
+        lenient()
+                .when(userRepository.findByEmail(PATIENT_EMAIL))
                 .thenReturn(Optional.of(User.builder()
                         .id(PATIENT)
                         .email(PATIENT_EMAIL)
                         .role(UserRole.PATIENT)
                         .build()));
-        mockMvc = MockMvcBuilders.standaloneSetup(new SchedulingController(schedulingService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new SchedulingController(schedulingService, userRepository))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
@@ -91,14 +93,25 @@ class SchedulingControllerTest {
 
     private static PhysicianAvailability availability() {
         return PhysicianAvailability.of(
-                UUID.randomUUID(), PHYSICIAN, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(11, 0), 30, true,
+                UUID.randomUUID(),
+                PHYSICIAN,
+                DayOfWeek.MONDAY,
+                LocalTime.of(9, 0),
+                LocalTime.of(11, 0),
+                30,
+                true,
                 OffsetDateTime.now());
     }
 
     private static Appointment appointment() {
         return Appointment.of(
-                UUID.randomUUID(), PATIENT, PHYSICIAN, OffsetDateTime.now().plusDays(1), "motivo",
-                AppointmentStatus.PENDIENTE, OffsetDateTime.now());
+                UUID.randomUUID(),
+                PATIENT,
+                PHYSICIAN,
+                OffsetDateTime.now().plusDays(1),
+                "motivo",
+                AppointmentStatus.PENDIENTE,
+                OffsetDateTime.now());
     }
 
     @Test
@@ -121,15 +134,19 @@ class SchedulingControllerTest {
     void getAvailability_conRolPaciente_deberia403() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
 
-        mockMvc.perform(get("/health/scheduling/availability"))
-                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/health/scheduling/availability")).andExpect(status().isForbidden());
     }
 
     @Test
     void slotsForPhysician_deberiaDevolverSlots() throws Exception {
         lenient().when(authentication.getName()).thenReturn(PATIENT_EMAIL);
         when(schedulingService.getAvailableSlotsForPatient(eq(PATIENT), eq(PHYSICIAN), any()))
-                .thenReturn(List.of(OffsetDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)));
+                .thenReturn(List.of(OffsetDateTime.now()
+                        .plusDays(1)
+                        .withHour(9)
+                        .withMinute(0)
+                        .withSecond(0)
+                        .withNano(0)));
 
         mockMvc.perform(get("/health/scheduling/physicians/" + PHYSICIAN + "/slots")
                         .param("date", LocalDate.now().plusDays(1).toString()))
@@ -146,10 +163,14 @@ class SchedulingControllerTest {
         mockMvc.perform(post("/health/scheduling/appointments/request")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "physicianId", PHYSICIAN.toString(),
-                                "scheduledAt", OffsetDateTime.now().plusDays(1).toString(),
-                                "durationMinutes", 30,
-                                "reason", "motivo"))))
+                                "physicianId",
+                                PHYSICIAN.toString(),
+                                "scheduledAt",
+                                OffsetDateTime.now().plusDays(1).toString(),
+                                "durationMinutes",
+                                30,
+                                "reason",
+                                "motivo"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDIENTE"));
     }
@@ -189,4 +210,3 @@ class SchedulingControllerTest {
                 .andExpect(jsonPath("$[0].status").value("PENDIENTE"));
     }
 }
-

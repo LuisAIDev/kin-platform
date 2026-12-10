@@ -10,15 +10,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.differential.domain.DifferentialItem;
 import com.kinplatform.kin.health.differential.domain.DifferentialResult;
 import com.kinplatform.kin.health.differential.domain.RecommendedTest;
 import com.kinplatform.kin.health.differential.domain.RiskFactor;
 import com.kinplatform.kin.health.triage.domain.Severity;
 import com.kinplatform.kin.health.triage.domain.Urgency;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
+import com.kinplatform.test.MockMvcSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,7 +33,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Test del endpoint REST de diagnóstico diferencial con MockMvc (ADR-029).
@@ -62,7 +62,7 @@ class DifferentialControllerTest {
                 User.builder().id(USER_ID).email(EMAIL).role(UserRole.PATIENT).build();
         lenient().when(authentication.getName()).thenReturn(EMAIL);
         lenient().when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
-        mockMvc = MockMvcBuilders.standaloneSetup(new DifferentialController(differentialService, userRepository))
+        mockMvc = MockMvcSupport.standalone(new DifferentialController(differentialService, userRepository))
                 .defaultRequest(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
                                 org.springframework.http.HttpMethod.GET, "/")
                         .with(request -> {
@@ -143,4 +143,3 @@ class DifferentialControllerTest {
                 .andExpect(jsonPath("$.disclaimer").isNotEmpty());
     }
 }
-

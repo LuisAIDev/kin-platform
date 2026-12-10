@@ -40,8 +40,7 @@ class StripeSecurityIntegrationTest extends PostgresTestSupport {
 
     @Test
     void webhook_sinFirma_devuelve400() throws Exception {
-        when(stripeService.constructWebhookEvent("{}", null))
-                .thenThrow(new RuntimeException("missing signature"));
+        when(stripeService.constructWebhookEvent("{}", null)).thenThrow(new RuntimeException("missing signature"));
 
         mockMvc.perform(post("/stripe/webhook")
                         .contentType(MediaType.APPLICATION_JSON)

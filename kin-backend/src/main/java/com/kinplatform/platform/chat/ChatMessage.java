@@ -1,25 +1,20 @@
 package com.kinplatform.platform.chat;
 
-import com.kinplatform.platform.project.Project;
 import com.kinplatform.common.user.User;
+import com.kinplatform.platform.project.Project;
 import jakarta.persistence.*;
+import java.time.OffsetDateTime;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Filter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-@org.hibernate.annotations.Filter(
-    name = "tenantUserFilter",
-    condition = "user_id = :userId"
-)
+@org.hibernate.annotations.Filter(name = "tenantUserFilter", condition = "user_id = :userId")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -65,5 +60,3 @@ public class ChatMessage {
         createdAt = OffsetDateTime.now();
     }
 }
-
-
