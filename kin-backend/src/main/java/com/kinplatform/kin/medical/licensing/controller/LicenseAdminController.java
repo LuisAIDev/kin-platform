@@ -5,6 +5,7 @@ import com.kinplatform.kin.medical.licensing.domain.License;
 import com.kinplatform.kin.medical.licensing.domain.LicenseModule;
 import com.kinplatform.kin.medical.licensing.generator.LicenseGenerator;
 import com.kinplatform.kin.medical.licensing.service.LicenseService;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.PrivateKey;
 import java.util.EnumSet;
@@ -68,7 +69,7 @@ public class LicenseAdminController {
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + licenseId + ".key")
                     .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .body(licenseContent.getBytes());
+                    .body(licenseContent.getBytes(StandardCharsets.UTF_8));
 
         } catch (Exception e) {
             log.error("Error generando licencia: {}", e.getMessage(), e);

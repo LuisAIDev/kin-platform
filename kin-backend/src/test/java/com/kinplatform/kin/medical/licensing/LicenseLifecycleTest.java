@@ -1,5 +1,7 @@
 package com.kinplatform.kin.medical.licensing;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.kinplatform.kin.medical.licensing.crypto.KeyPairLoader;
 import com.kinplatform.kin.medical.licensing.crypto.LicenseSigner;
 import com.kinplatform.kin.medical.licensing.crypto.LicenseVerifier;
@@ -10,19 +12,16 @@ import com.kinplatform.kin.medical.licensing.generator.LicenseGenerator;
 import com.kinplatform.kin.medical.licensing.service.LicenseService;
 import com.kinplatform.kin.medical.licensing.validator.LicenseValidator;
 import com.kinplatform.kin.medical.licensing.validator.ServerHashCalculator;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.Resource;
-import org.springframework.test.util.ReflectionTestUtils;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.PrivateKey;
 import java.util.EnumSet;
 import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * Ciclo de vida completo de una licencia a nivel de componente (SIN levantar un
@@ -58,14 +57,7 @@ class LicenseLifecycleTest {
         Set<LicenseModule> modules = EnumSet.of(LicenseModule.HCE, LicenseModule.TRIAJE);
         LicenseGenerator generator = new LicenseGenerator(new LicenseSigner());
         String licenseContent = generator.generate(
-                "LIC-2026-7777",
-                "IPS Lifecycle Test",
-                "901222333-4",
-                serverHash,
-                10,
-                modules,
-                privateKey
-        );
+                "LIC-2026-7777", "IPS Clínica Niño Jesús Ñandú", "901222333-4", serverHash, 10, modules, privateKey);
 
         // 3. Persistir la licencia a un archivo REAL en disco (@TempDir)
         Path licenseFile = tempDir.resolve("license.key");
@@ -77,8 +69,7 @@ class LicenseLifecycleTest {
         LicenseService service = new LicenseService(
                 new LicenseValidator(new LicenseVerifier(), new ServerHashCalculator()),
                 keyPairLoader,
-                publicKeyResource
-        );
+                publicKeyResource);
         ReflectionTestUtils.setField(service, "licenseFilePath", licenseFile.toString());
 
         // 5. Cargar desde disco (equivalente al @PostConstruct de arranque)
@@ -89,7 +80,7 @@ class LicenseLifecycleTest {
         assertNotNull(loaded, "LicenseService debe cargar la licencia persistida desde disco");
         assertTrue(service.getLastValidation().isActive(), "La validacion debe quedar ACTIVE");
         assertEquals("LIC-2026-7777", loaded.getLicenseId());
-        assertEquals("IPS Lifecycle Test", loaded.getIpsName());
+        assertEquals("IPS Clínica Niño Jesús Ñandú", loaded.getIpsName());
         assertEquals("901222333-4", loaded.getNit());
         assertEquals(10, loaded.getMaxPhysicians());
         assertTrue(loaded.isModuleEnabled(LicenseModule.HCE));
@@ -117,8 +108,7 @@ class LicenseLifecycleTest {
                 serverHash,
                 5,
                 EnumSet.of(LicenseModule.HCE),
-                privateKey
-        );
+                privateKey);
 
         // 3. Alterar el contenido -> la firma deja de ser valida
         String tampered = licenseContent.replace("IPS Bad S.A.S.", "IPS Hacked S.A.S.");
@@ -131,8 +121,7 @@ class LicenseLifecycleTest {
         LicenseService service = new LicenseService(
                 new LicenseValidator(new LicenseVerifier(), new ServerHashCalculator()),
                 keyPairLoader,
-                new ClassPathResource(TEST_PUBLIC_KEY)
-        );
+                new ClassPathResource(TEST_PUBLIC_KEY));
         ReflectionTestUtils.setField(service, "licenseFilePath", licenseFile.toString());
         ReflectionTestUtils.setField(service, "failFast", false);
 
@@ -143,7 +132,8 @@ class LicenseLifecycleTest {
         assertNull(service.getCurrentLicense(), "Una licencia con firma invalida no debe quedar activa");
         assertNotNull(service.getLastValidation());
         assertFalse(service.getLastValidation().isActive());
-        assertEquals(LicenseValidationResult.Status.INVALID, service.getLastValidation().getStatus());
+        assertEquals(
+                LicenseValidationResult.Status.INVALID,
+                service.getLastValidation().getStatus());
     }
 }
-

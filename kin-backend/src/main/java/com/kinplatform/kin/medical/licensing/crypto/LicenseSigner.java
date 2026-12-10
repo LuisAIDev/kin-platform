@@ -17,10 +17,10 @@ public class LicenseSigner {
             signature.initSign(privateKey);
             signature.update(plainText.getBytes(StandardCharsets.UTF_8));
             byte[] signed = signature.sign();
-            return Base64.getMimeEncoder(76, "\n".getBytes()).encodeToString(signed);
+            return Base64.getMimeEncoder(76, "\n".getBytes(StandardCharsets.UTF_8))
+                    .encodeToString(signed);
         } catch (Exception e) {
             throw new IllegalStateException("Error firmando licencia: " + e.getMessage(), e);
         }
     }
 }
-

@@ -19,12 +19,12 @@
          Deuda historica congelada (FASE 10): 57 bugs / 38 pares clase+regla
          generados desde target/spotbugsXml.xml (2026-12-09).
          Detalle y plan de saneamiento: kin-docs/DEUDA_TECNICA_TESTS.md.
-         ATENCION: los 4 bugs HIGH de esta lista DEBEN corregirse de forma
-         obligatoria antes de cualquier piloto real:
-           - ContentCipher            -> DMI_RANDOM_USED_ONLY_ONCE
-           - LicenseAdminController   -> DM_DEFAULT_ENCODING
-           - LicenseSigner            -> DM_DEFAULT_ENCODING
-           - LicenseService           -> DM_DEFAULT_ENCODING
+         Los 4 bugs HIGH fueron corregidos (2026-12-10) y sus exclusiones se
+         eliminaron para que SpotBugs vuelva a vigilarlos:
+           - ContentCipher            -> DMI_RANDOM_USED_ONLY_ONCE (SecureRandom reutilizable)
+           - LicenseAdminController   -> DM_DEFAULT_ENCODING (StandardCharsets.UTF_8)
+           - LicenseSigner            -> DM_DEFAULT_ENCODING (StandardCharsets.UTF_8)
+           - LicenseService           -> DM_DEFAULT_ENCODING (StandardCharsets.UTF_8)
          ================================================================== -->
     <Match><Class name="com.kinplatform.common.legal.PrivacyPolicyService"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
     <Match><Class name="com.kinplatform.common.pricing.SubscriptionServiceImpl"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
@@ -41,7 +41,6 @@
     <Match><Class name="com.kinplatform.kin.health.hce.service.PatientHistoryService"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
     <Match><Class name="com.kinplatform.kin.health.physician.api.PhysicianApplicationService"/><Bug pattern="UC_USELESS_OBJECT"/></Match>
     <Match><Class name="com.kinplatform.kin.health.physician.domain.PhysicianPatientAssignment"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
-    <Match><Class name="com.kinplatform.kin.health.telemedicine.adapter.ContentCipher"/><Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/></Match>
     <Match><Class name="com.kinplatform.kin.health.triage.domain.TriageCatalog"/><Bug pattern="IP_PARAMETER_IS_DEAD_BUT_OVERWRITTEN"/></Match>
     <Match><Class name="com.kinplatform.kin.health.verification.resilience.CircuitBreaker"/><Bug pattern="VO_VOLATILE_INCREMENT"/></Match>
     <Match><Class name="com.kinplatform.kin.medical.billing.authorization.MipresController"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
@@ -54,10 +53,7 @@
     <Match><Class name="com.kinplatform.kin.medical.billing.rips.model.AuRecord"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
     <Match><Class name="com.kinplatform.kin.medical.billing.rips.RipsController"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
     <Match><Class name="com.kinplatform.kin.medical.billing.rips.validator.RipsValidator"/><Bug pattern="DLS_DEAD_LOCAL_STORE"/></Match>
-    <Match><Class name="com.kinplatform.kin.medical.licensing.controller.LicenseAdminController"/><Bug pattern="DM_DEFAULT_ENCODING"/></Match>
-    <Match><Class name="com.kinplatform.kin.medical.licensing.crypto.LicenseSigner"/><Bug pattern="DM_DEFAULT_ENCODING"/></Match>
     <Match><Class name="com.kinplatform.kin.medical.licensing.crypto.LicenseVerifier"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
-    <Match><Class name="com.kinplatform.kin.medical.licensing.service.LicenseService"/><Bug pattern="DM_DEFAULT_ENCODING"/></Match>
     <Match><Class name="com.kinplatform.kin.medical.licensing.validator.LicenseValidator"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
     <Match><Class name="com.kinplatform.platform.admin.OutboxAdminController"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="com.kinplatform.platform.chat.ChatOrchestratorServiceImpl"/><Bug pattern="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/></Match>

@@ -6,15 +6,15 @@ import com.kinplatform.kin.medical.licensing.domain.LicenseModule;
 import com.kinplatform.kin.medical.licensing.domain.LicenseValidationResult;
 import com.kinplatform.kin.medical.licensing.validator.LicenseValidator;
 import jakarta.annotation.PostConstruct;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.PublicKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.PublicKey;
 
 @Service
 public class LicenseService {
@@ -34,9 +34,10 @@ public class LicenseService {
     private License currentLicense;
     private LicenseValidationResult lastValidation;
 
-    public LicenseService(LicenseValidator validator,
-                          KeyPairLoader keyPairLoader,
-                          @Value("classpath:license-keys/kin-public.pem") Resource publicKeyResource) {
+    public LicenseService(
+            LicenseValidator validator,
+            KeyPairLoader keyPairLoader,
+            @Value("classpath:license-keys/kin-public.pem") Resource publicKeyResource) {
         this.validator = validator;
         this.keyPairLoader = keyPairLoader;
         this.publicKeyResource = publicKeyResource;
@@ -54,7 +55,8 @@ public class LicenseService {
             }
 
             String content = Files.readString(path);
-            String pubKeyContent = new String(publicKeyResource.getInputStream().readAllBytes());
+            String pubKeyContent =
+                    new String(publicKeyResource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             PublicKey publicKey = keyPairLoader.loadPublicKey(pubKeyContent);
 
             int currentPhysicianCount = 0;
@@ -64,7 +66,8 @@ public class LicenseService {
 
             if (result.isActive()) {
                 this.currentLicense = result.getLicense();
-                log.info("Licencia válida para: {} (expira: {})",
+                log.info(
+                        "Licencia válida para: {} (expira: {})",
                         currentLicense.getIpsName(),
                         currentLicense.getExpiresAt());
             } else {
@@ -101,4 +104,3 @@ public class LicenseService {
         return Math.max(0, currentLicense.getMaxPhysicians() - currentPhysicianCount);
     }
 }
-
