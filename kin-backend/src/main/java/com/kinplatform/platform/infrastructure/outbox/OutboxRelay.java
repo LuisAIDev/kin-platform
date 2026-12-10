@@ -118,7 +118,7 @@ public class OutboxRelay {
             SELECT id, aggregate_id, event_type, payload, metadata, status, retry_count,
                    created_at, published_at, last_error
             FROM domain_event_outbox
-            WHERE status = 'PENDING'
+            WHERE status IN ('PENDING', 'FAILED')
             ORDER BY created_at
             LIMIT ? FOR UPDATE SKIP LOCKED
             """;
@@ -256,5 +256,3 @@ public class OutboxRelay {
         return message.length() > 1000 ? message.substring(0, 1000) : message;
     }
 }
-
-

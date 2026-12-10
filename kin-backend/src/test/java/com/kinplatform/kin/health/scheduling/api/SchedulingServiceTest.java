@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.kinplatform.common.event.InMemoryDomainEventBus;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.physician.InMemoryPhysicianRepositories;
 import com.kinplatform.kin.health.physician.access.RelationshipAccessValidator;
 import com.kinplatform.kin.health.physician.access.RelationshipNotActiveException;
 import com.kinplatform.kin.health.scheduling.InMemorySchedulingRepositories;
 import com.kinplatform.kin.health.scheduling.config.SchedulingProperties;
-import com.kinplatform.kin.health.scheduling.domain.PhysicianAvailability;
 import com.kinplatform.kin.health.scheduling.event.AppointmentCanceledEvent;
 import com.kinplatform.kin.health.scheduling.event.AppointmentConfirmedEvent;
 import com.kinplatform.kin.health.scheduling.event.AppointmentRequestedEvent;
@@ -19,9 +21,6 @@ import com.kinplatform.kin.health.scheduling.event.AppointmentRescheduledEvent;
 import com.kinplatform.kin.health.scheduling.event.AvailabilityUpdatedEvent;
 import com.kinplatform.kin.health.telemedicine.InMemoryTelemedicineRepositories;
 import com.kinplatform.kin.health.telemedicine.domain.Appointment.AppointmentStatus;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -93,15 +92,18 @@ class SchedulingServiceTest {
     private static final LocalDate TEST_MONDAY = LocalDate.of(2030, 1, 7); // lunes futuro determinista
 
     private OffsetDateTime slot(int minute) {
-        return TEST_MONDAY.atTime(9, minute).atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime();
+        return TEST_MONDAY
+                .atTime(9, minute)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toOffsetDateTime();
     }
 
     // ---------- Disponibilidad ----------
 
     @Test
     void setAvailability_deberiaCrearHorario() {
-        var availability = service().setAvailability(
-                PHYSICIAN, DayOfWeek.WEDNESDAY, LocalTime.of(14, 0), LocalTime.of(16, 0), 45, true);
+        var availability = service()
+                .setAvailability(PHYSICIAN, DayOfWeek.WEDNESDAY, LocalTime.of(14, 0), LocalTime.of(16, 0), 45, true);
 
         assertEquals(PHYSICIAN, availability.physicianId());
         assertEquals(1, service().getAvailability(PHYSICIAN).size());
@@ -127,8 +129,8 @@ class SchedulingServiceTest {
                         .role(UserRole.PATIENT)
                         .build()));
 
-        assertThrows(AppointmentAccessDeniedException.class,
-                () -> service().setAvailability(PHYSICIAN, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), 30, true));
+        assertThrows(AppointmentAccessDeniedException.class, () -> service()
+                .setAvailability(PHYSICIAN, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), 30, true));
     }
 
     // ---------- Slots ----------
@@ -154,9 +156,16 @@ class SchedulingServiceTest {
     void getAvailableSlots_deberiaExcluirSlotOcupado() {
         setDailyAvailability();
         OffsetDateTime taken = slot(0);
-        telemedicine.appointmentRepository().save(com.kinplatform.kin.health.telemedicine.domain.Appointment.of(
-                UUID.randomUUID(), PATIENT, PHYSICIAN, taken, "motivo",
-                AppointmentStatus.CONFIRMADA, OffsetDateTime.now()));
+        telemedicine
+                .appointmentRepository()
+                .save(com.kinplatform.kin.health.telemedicine.domain.Appointment.of(
+                        UUID.randomUUID(),
+                        PATIENT,
+                        PHYSICIAN,
+                        taken,
+                        "motivo",
+                        AppointmentStatus.CONFIRMADA,
+                        OffsetDateTime.now()));
 
         var slots = service().getAvailableSlots(PHYSICIAN, nextMonday());
 
@@ -191,7 +200,8 @@ class SchedulingServiceTest {
                 null);
         setDailyAvailability();
 
-        assertThrows(RelationshipNotActiveException.class,
+        assertThrows(
+                RelationshipNotActiveException.class,
                 () -> service.requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "x"));
     }
 
@@ -199,9 +209,32 @@ class SchedulingServiceTest {
     void requestAppointment_slotFueraDeDisponibilidad_deberiaLanzar() {
         setDailyAvailability();
 
-        assertThrows(SlotNotAvailableException.class,
-                () -> service().requestAppointment(PATIENT, PHYSICIAN, nextMonday().atTime(12, 0).atZone(
-                        java.time.ZoneId.systemDefault()).toOffsetDateTime(), 30, "x"));
+        assertThrows(SlotNotAvailableException.class, () -> service()
+                .requestAppointment(
+                        PATIENT,
+                        PHYSICIAN,
+                        nextMonday()
+                                .atTime(12, 0)
+                                .atZone(java.time.ZoneId.systemDefault())
+                                .toOffsetDateTime(),
+                        30,
+                        "x"));
+    }
+
+    @Test
+    void requestAppointment_slotConOffsetDistintoAlDelServidor_deberiaAceptarlo() {
+        setDailyAvailability();
+        OffsetDateTime localSlot = slot(0);
+        java.time.ZoneOffset serverOffset =
+                java.time.ZoneId.systemDefault().getRules().getOffset(localSlot.toInstant());
+        java.time.ZoneOffset clientOffset = serverOffset.equals(java.time.ZoneOffset.ofHours(-5))
+                ? java.time.ZoneOffset.ofHours(9)
+                : java.time.ZoneOffset.ofHours(-5);
+        OffsetDateTime clientSlot = localSlot.withOffsetSameInstant(clientOffset);
+
+        var appointment = service().requestAppointment(PATIENT, PHYSICIAN, clientSlot, 30, "motivo");
+
+        assertEquals(AppointmentStatus.PENDIENTE, appointment.status());
     }
 
     @Test
@@ -209,8 +242,8 @@ class SchedulingServiceTest {
         setDailyAvailability();
         service().requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "primera");
 
-        assertThrows(SlotNotAvailableException.class,
-                () -> service().requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "segunda"));
+        assertThrows(SlotNotAvailableException.class, () -> service()
+                .requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "segunda"));
     }
 
     @Test
@@ -229,8 +262,8 @@ class SchedulingServiceTest {
         setDailyAvailability();
         var appt = service().requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "motivo");
 
-        assertThrows(AppointmentAccessDeniedException.class,
-                () -> service().confirmAppointment(appt.id(), UUID.randomUUID()));
+        assertThrows(AppointmentAccessDeniedException.class, () -> service()
+                .confirmAppointment(appt.id(), UUID.randomUUID()));
     }
 
     @Test
@@ -250,8 +283,8 @@ class SchedulingServiceTest {
         setDailyAvailability();
         var appt = service().requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "motivo");
 
-        assertThrows(AppointmentAccessDeniedException.class,
-                () -> service().cancelAppointment(appt.id(), UUID.randomUUID(), "x"));
+        assertThrows(AppointmentAccessDeniedException.class, () -> service()
+                .cancelAppointment(appt.id(), UUID.randomUUID(), "x"));
     }
 
     @Test
@@ -264,7 +297,8 @@ class SchedulingServiceTest {
 
         assertEquals(AppointmentStatus.PENDIENTE, newAppt.status());
         assertEquals(original.id(), newAppt.rescheduledFrom());
-        var oldNow = telemedicine.appointmentRepository().findById(original.id()).orElseThrow();
+        var oldNow =
+                telemedicine.appointmentRepository().findById(original.id()).orElseThrow();
         assertEquals(AppointmentStatus.REPROGRAMADA, oldNow.status());
         assertTrue(bus.publishedEvents().stream().anyMatch(e -> e instanceof AppointmentRescheduledEvent));
     }
@@ -275,8 +309,8 @@ class SchedulingServiceTest {
         var appt = service().requestAppointment(PATIENT, PHYSICIAN, slot(0), 30, "motivo");
         service().requestAppointment(PATIENT, PHYSICIAN, slot(30), 30, "otra");
 
-        assertThrows(SlotNotAvailableException.class,
-                () -> service().rescheduleAppointment(appt.id(), PATIENT, slot(30), "x"));
+        assertThrows(SlotNotAvailableException.class, () -> service()
+                .rescheduleAppointment(appt.id(), PATIENT, slot(30), "x"));
     }
 
     @Test
@@ -304,16 +338,11 @@ class SchedulingServiceTest {
     void conModuloDeshabilitado_deberiaLanzar() {
         properties.setEnabled(false);
 
-        assertThrows(SchedulingDisabledException.class,
-                () -> service().getAvailability(PHYSICIAN));
-        assertThrows(SchedulingDisabledException.class,
-                () -> service().getAvailableSlots(PHYSICIAN, nextMonday()));
+        assertThrows(SchedulingDisabledException.class, () -> service().getAvailability(PHYSICIAN));
+        assertThrows(SchedulingDisabledException.class, () -> service().getAvailableSlots(PHYSICIAN, nextMonday()));
     }
 
     private static LocalDate nextMonday() {
         return TEST_MONDAY;
     }
 }
-
-
-

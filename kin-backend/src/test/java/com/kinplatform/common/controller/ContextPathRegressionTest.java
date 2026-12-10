@@ -1,15 +1,24 @@
 package com.kinplatform.common.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.kinplatform.common.config.SecurityConfig;
+import com.kinplatform.common.legal.PrivacyPolicyService;
 import com.kinplatform.common.legal.PrivacyPolicyVersion;
 import com.kinplatform.common.security.JwtAuthenticationFilter;
 import com.kinplatform.common.security.RateLimitingFilter;
 import com.kinplatform.common.security.SubscriptionAccessFilter;
-import com.kinplatform.common.legal.PrivacyPolicyService;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.controller.EncounterController;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,15 +28,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.RequestMapping;
-
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Regresi�n del bug de doble prefijo con {@code server.servlet.context-path=/api/v1}.
@@ -52,6 +52,9 @@ class ContextPathRegressionTest {
 
     @MockBean
     private PrivacyPolicyService privacyPolicyService;
+
+    @MockBean
+    private UserRepository userRepository;
 
     @MockBean
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -79,24 +82,25 @@ class ContextPathRegressionTest {
 
     private void passThrough(jakarta.servlet.Filter filter) throws Exception {
         doAnswer(invocation -> {
-            FilterChain chain = invocation.getArgument(2, FilterChain.class);
-            chain.doFilter(invocation.getArgument(0, ServletRequest.class),
-                    invocation.getArgument(1, ServletResponse.class));
-            return null;
-        }).when(filter).doFilter(any(), any(), any());
+                    FilterChain chain = invocation.getArgument(2, FilterChain.class);
+                    chain.doFilter(
+                            invocation.getArgument(0, ServletRequest.class),
+                            invocation.getArgument(1, ServletResponse.class));
+                    return null;
+                })
+                .when(filter)
+                .doFilter(any(), any(), any());
     }
 
     @Test
     void publicPolicy_mapsWithoutApiV1Prefix_returns200() throws Exception {
-        mockMvc.perform(get("/public/privacy-policy"))
-                .andExpect(status().isOk());
+        mockMvc.perform(get("/public/privacy-policy")).andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser(username = "tester", roles = "ADMIN")
     void doubledApiV1Prefix_doesNotResolve_returns404() throws Exception {
-        mockMvc.perform(get("/api/v1/public/privacy-policy"))
-                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/public/privacy-policy")).andExpect(status().isNotFound());
     }
 
     /**

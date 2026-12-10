@@ -1,23 +1,21 @@
 package com.kinplatform.platform.reporting;
 
-import com.kinplatform.common.context.AnalyzedDimension;
+import static org.junit.jupiter.api.Assertions.*;
+
 import com.kinplatform.common.context.AnalysisResult;
+import com.kinplatform.common.context.AnalyzedDimension;
 import com.kinplatform.common.context.CompletenessEvaluation;
 import com.kinplatform.common.context.ProjectContext;
 import com.kinplatform.common.decision.ConversationDecision;
 import com.kinplatform.platform.scoring.ScoreResult;
-import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class RecommendationEngineTest {
 
-    private final RecommendationEngine engine =
-        new RecommendationEngine(RecommendationModel.defaultModel());
+    private final RecommendationEngine engine = new RecommendationEngine(RecommendationModel.defaultModel());
 
     // ---------------------------------------------------------------
     // Helpers
@@ -32,19 +30,28 @@ class RecommendationEngineTest {
         return ctx;
     }
 
-    private CompletenessEvaluation evaluation(double coverage,
-                                              List<AnalyzedDimension> missing,
-                                              List<AnalyzedDimension> criticalMissing,
-                                              CompletenessEvaluation.MaturityLevel maturity,
-                                              double quality,
-                                              int covered) {
+    private CompletenessEvaluation evaluation(
+            double coverage,
+            List<AnalyzedDimension> missing,
+            List<AnalyzedDimension> criticalMissing,
+            CompletenessEvaluation.MaturityLevel maturity,
+            double quality,
+            int covered) {
         return new CompletenessEvaluation(
-            coverage, missing, criticalMissing, 0.8,
-            maturity, CompletenessEvaluation.ViabilityLevel.MEDIUM, quality,
-            List.of(), List.of(), List.of(),
-            CompletenessEvaluation.RecommendationLevel.READY_FOR_REPORT,
-            true, covered, AnalyzedDimension.values().length
-        );
+                coverage,
+                missing,
+                criticalMissing,
+                0.8,
+                maturity,
+                CompletenessEvaluation.ViabilityLevel.MEDIUM,
+                quality,
+                List.of(),
+                List.of(),
+                List.of(),
+                CompletenessEvaluation.RecommendationLevel.READY_FOR_REPORT,
+                true,
+                covered,
+                AnalyzedDimension.values().length);
     }
 
     private ScoreResult score(int total, Map<String, Integer> categoryScores) {
@@ -55,10 +62,8 @@ class RecommendationEngineTest {
         return ScoreResult.empty();
     }
 
-    private RecommendationInput input(ProjectContext ctx, CompletenessEvaluation eval,
-                                      ScoreResult score) {
-        return new RecommendationInput(ctx, eval,
-            ConversationDecision.generateReport("generar reporte"), score);
+    private RecommendationInput input(ProjectContext ctx, CompletenessEvaluation eval, ScoreResult score) {
+        return new RecommendationInput(ctx, eval, ConversationDecision.generateReport("generar reporte"), score);
     }
 
     // ---------------------------------------------------------------
@@ -81,28 +86,26 @@ class RecommendationEngineTest {
 
     @Test
     void evaluate_deberiaRetornarVacio_cuandoProyectoEsNulo() {
-        var eval = evaluation(0.5, List.of(), List.of(),
-            CompletenessEvaluation.MaturityLevel.DEVELOPING, 0.6, 7);
-        var result = engine.evaluate(new RecommendationInput(null, eval,
-            ConversationDecision.generateReport("r"), score(50, Map.of())));
+        var eval = evaluation(0.5, List.of(), List.of(), CompletenessEvaluation.MaturityLevel.DEVELOPING, 0.6, 7);
+        var result = engine.evaluate(
+                new RecommendationInput(null, eval, ConversationDecision.generateReport("r"), score(50, Map.of())));
         assertFalse(result.hasRecommendations());
     }
 
     @Test
     void evaluate_deberiaRetornarVacio_cuandoEvaluacionEsNula() {
         var ctx = projectWith(Map.of());
-        var result = engine.evaluate(new RecommendationInput(ctx, null,
-            ConversationDecision.generateReport("r"), score(50, Map.of())));
+        var result = engine.evaluate(
+                new RecommendationInput(ctx, null, ConversationDecision.generateReport("r"), score(50, Map.of())));
         assertFalse(result.hasRecommendations());
     }
 
     @Test
     void evaluate_deberiaRetornarVacio_cuandoScoreEsNulo() {
         var ctx = projectWith(Map.of());
-        var eval = evaluation(0.5, List.of(), List.of(),
-            CompletenessEvaluation.MaturityLevel.DEVELOPING, 0.6, 7);
-        var result = engine.evaluate(new RecommendationInput(ctx, eval,
-            ConversationDecision.generateReport("r"), null));
+        var eval = evaluation(0.5, List.of(), List.of(), CompletenessEvaluation.MaturityLevel.DEVELOPING, 0.6, 7);
+        var result =
+                engine.evaluate(new RecommendationInput(ctx, eval, ConversationDecision.generateReport("r"), null));
         assertFalse(result.hasRecommendations());
     }
 
@@ -112,11 +115,17 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaGenerarRecomendaciones_cuandoProyectoInmaduro() {
         var ctx = projectWith(Map.of(AnalyzedDimension.PROBLEM, "Resolver la logística urbana"));
-        var eval = evaluation(0.2,
-            List.of(AnalyzedDimension.TARGET_CUSTOMER, AnalyzedDimension.REVENUE_MODEL,
-                AnalyzedDimension.VALUE_PROPOSITION, AnalyzedDimension.MVP),
-            List.of(AnalyzedDimension.TARGET_CUSTOMER, AnalyzedDimension.REVENUE_MODEL),
-            CompletenessEvaluation.MaturityLevel.EARLY, 0.3, 4);
+        var eval = evaluation(
+                0.2,
+                List.of(
+                        AnalyzedDimension.TARGET_CUSTOMER,
+                        AnalyzedDimension.REVENUE_MODEL,
+                        AnalyzedDimension.VALUE_PROPOSITION,
+                        AnalyzedDimension.MVP),
+                List.of(AnalyzedDimension.TARGET_CUSTOMER, AnalyzedDimension.REVENUE_MODEL),
+                CompletenessEvaluation.MaturityLevel.EARLY,
+                0.3,
+                4);
         var result = engine.evaluate(input(ctx, eval, score(20, Map.of())));
 
         assertTrue(result.hasRecommendations());
@@ -125,18 +134,17 @@ class RecommendationEngineTest {
         assertNotNull(result.engineVersion());
         assertEquals("v1", result.engineVersion());
 
-        // 11 dimensiones faltantes del contexto + 1 validación temprana + 1 recolección general
-        assertEquals(13, result.recommendations().size());
+        // 1 recomendación por dimensión faltante + 1 por score bajo + 1 por madurez EARLY
+        assertEquals(
+                ctx.missingDimensions().size() + 2, result.recommendations().size());
 
         // Las dimensiones críticas faltantes tienen prioridad 9
-        var critical = result.recommendations().stream()
-            .filter(r -> r.priority() == 9)
-            .toList();
+        var critical =
+                result.recommendations().stream().filter(r -> r.priority() == 9).toList();
         assertEquals(2, critical.size());
 
         // La recomendación de validación temprana está presente
-        assertTrue(result.recommendations().stream()
-            .anyMatch(r -> r.category() == RecommendationCategory.VALIDATION));
+        assertTrue(result.recommendations().stream().anyMatch(r -> r.category() == RecommendationCategory.VALIDATION));
 
         // La prioridad global es el máximo
         assertEquals(9, result.priority());
@@ -160,8 +168,13 @@ class RecommendationEngineTest {
             allDims.put(dim, "Información detallada y completa de la dimensión con suficientes detalles.");
         }
         var ctx = projectWith(allDims);
-        var eval = evaluation(1.0, List.of(), List.of(),
-            CompletenessEvaluation.MaturityLevel.MATURE, 0.95, AnalyzedDimension.values().length);
+        var eval = evaluation(
+                1.0,
+                List.of(),
+                List.of(),
+                CompletenessEvaluation.MaturityLevel.MATURE,
+                0.95,
+                AnalyzedDimension.values().length);
         var result = engine.evaluate(input(ctx, eval, score(90, Map.of())));
 
         assertFalse(result.hasRecommendations());
@@ -188,18 +201,20 @@ class RecommendationEngineTest {
         dims.put(AnalyzedDimension.SECTOR, "Sector tecnología creciente");
         dims.put(AnalyzedDimension.CITY, "Ciudad de México");
         var ctx = projectWith(dims);
-        var eval = evaluation(0.92,
-            List.of(AnalyzedDimension.SCALABILITY),
-            List.of(),
-            CompletenessEvaluation.MaturityLevel.MATURE, 0.9, 13);
+        var eval = evaluation(
+                0.92,
+                List.of(AnalyzedDimension.SCALABILITY),
+                List.of(),
+                CompletenessEvaluation.MaturityLevel.MATURE,
+                0.9,
+                13);
         var result = engine.evaluate(input(ctx, eval, score(85, Map.of())));
 
         assertTrue(result.hasRecommendations());
-        assertTrue(result.recommendations().stream()
-            .anyMatch(r -> r.category() == RecommendationCategory.INNOVATION));
+        assertTrue(result.recommendations().stream().anyMatch(r -> r.category() == RecommendationCategory.INNOVATION));
         // Cobertura de la dimensión faltante
-        assertTrue(result.recommendations().stream()
-            .anyMatch(r -> r.relatedDimension() == AnalyzedDimension.SCALABILITY));
+        assertTrue(
+                result.recommendations().stream().anyMatch(r -> r.relatedDimension() == AnalyzedDimension.SCALABILITY));
     }
 
     // ---------------------------------------------------------------
@@ -208,15 +223,18 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaReforzarPilarDebil_cuandoScoreBajo() {
         var ctx = projectWith(Map.of(
-            AnalyzedDimension.PROBLEM, "Problema claramente definido",
-            AnalyzedDimension.SOLUTION, "Solución con detalles",
-            AnalyzedDimension.TARGET_CUSTOMER, "Clientes definidos",
-            AnalyzedDimension.REVENUE_MODEL, "Modelo de ingresos",
-            AnalyzedDimension.COMPETITION, "Competencia mapeada"));
-        var eval = evaluation(0.5,
-            List.of(AnalyzedDimension.RISKS, AnalyzedDimension.MVP, AnalyzedDimension.SCALABILITY),
-            List.of(),
-            CompletenessEvaluation.MaturityLevel.DEVELOPING, 0.5, 5);
+                AnalyzedDimension.PROBLEM, "Problema claramente definido",
+                AnalyzedDimension.SOLUTION, "Solución con detalles",
+                AnalyzedDimension.TARGET_CUSTOMER, "Clientes definidos",
+                AnalyzedDimension.REVENUE_MODEL, "Modelo de ingresos",
+                AnalyzedDimension.COMPETITION, "Competencia mapeada"));
+        var eval = evaluation(
+                0.5,
+                List.of(AnalyzedDimension.RISKS, AnalyzedDimension.MVP, AnalyzedDimension.SCALABILITY),
+                List.of(),
+                CompletenessEvaluation.MaturityLevel.DEVELOPING,
+                0.5,
+                5);
 
         var categoryScores = new LinkedHashMap<String, Integer>();
         categoryScores.put(AnalyzedDimension.PROBLEM.displayName(), 3);
@@ -225,9 +243,8 @@ class RecommendationEngineTest {
 
         assertTrue(result.hasRecommendations());
         var financial = result.recommendations().stream()
-            .filter(r -> r.category() == RecommendationCategory.FINANCIAL
-                && r.priority() == 8)
-            .findFirst();
+                .filter(r -> r.category() == RecommendationCategory.FINANCIAL && r.priority() == 8)
+                .findFirst();
         assertTrue(financial.isPresent());
         // El pilar más débil con puntaje > 0 es REVENUE_MODEL (2)
         assertEquals(AnalyzedDimension.REVENUE_MODEL, financial.get().relatedDimension());
@@ -239,16 +256,15 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaSugerirRecolectarInformacion_cuandoInformacionInsuficiente() {
         var ctx = projectWith(Map.of());
-        var eval = evaluation(0.1, List.of(), List.of(),
-            CompletenessEvaluation.MaturityLevel.EARLY, 0.1, 3);
+        var eval = evaluation(0.1, List.of(), List.of(), CompletenessEvaluation.MaturityLevel.EARLY, 0.1, 3);
         var result = engine.evaluate(input(ctx, eval, emptyScore()));
 
         assertTrue(result.hasRecommendations());
         // Sin dimensiones con puntaje positivo: recomendación general de validación
         assertTrue(result.recommendations().stream()
-            .anyMatch(r -> r.category() == RecommendationCategory.VALIDATION
-                && r.relatedDimension() == null
-                && r.priority() == 8));
+                .anyMatch(r -> r.category() == RecommendationCategory.VALIDATION
+                        && r.relatedDimension() == null
+                        && r.priority() == 8));
     }
 
     // ---------------------------------------------------------------
@@ -257,10 +273,13 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaSerDeterminista() {
         var ctx = projectWith(Map.of(AnalyzedDimension.PROBLEM, "Problema definido"));
-        var eval = evaluation(0.3,
-            List.of(AnalyzedDimension.TARGET_CUSTOMER, AnalyzedDimension.MVP),
-            List.of(AnalyzedDimension.TARGET_CUSTOMER),
-            CompletenessEvaluation.MaturityLevel.EARLY, 0.3, 4);
+        var eval = evaluation(
+                0.3,
+                List.of(AnalyzedDimension.TARGET_CUSTOMER, AnalyzedDimension.MVP),
+                List.of(AnalyzedDimension.TARGET_CUSTOMER),
+                CompletenessEvaluation.MaturityLevel.EARLY,
+                0.3,
+                4);
         var input1 = input(ctx, eval, score(30, Map.of()));
         var input2 = input(ctx, eval, score(30, Map.of()));
 
@@ -269,9 +288,15 @@ class RecommendationEngineTest {
 
         assertEquals(r1.recommendations().size(), r2.recommendations().size());
         for (int i = 0; i < r1.recommendations().size(); i++) {
-            assertEquals(r1.recommendations().get(i).id(), r2.recommendations().get(i).id());
-            assertEquals(r1.recommendations().get(i).title(), r2.recommendations().get(i).title());
-            assertEquals(r1.recommendations().get(i).priority(), r2.recommendations().get(i).priority());
+            assertEquals(
+                    r1.recommendations().get(i).id(),
+                    r2.recommendations().get(i).id());
+            assertEquals(
+                    r1.recommendations().get(i).title(),
+                    r2.recommendations().get(i).title());
+            assertEquals(
+                    r1.recommendations().get(i).priority(),
+                    r2.recommendations().get(i).priority());
         }
     }
 
@@ -281,15 +306,18 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaOrdenarRecomendacionesPorPrioridadDescendente() {
         var ctx = projectWith(Map.of());
-        var eval = evaluation(0.2,
-            List.of(AnalyzedDimension.REVENUE_MODEL, AnalyzedDimension.MVP),
-            List.of(AnalyzedDimension.REVENUE_MODEL),
-            CompletenessEvaluation.MaturityLevel.EARLY, 0.3, 3);
+        var eval = evaluation(
+                0.2,
+                List.of(AnalyzedDimension.REVENUE_MODEL, AnalyzedDimension.MVP),
+                List.of(AnalyzedDimension.REVENUE_MODEL),
+                CompletenessEvaluation.MaturityLevel.EARLY,
+                0.3,
+                3);
         var result = engine.evaluate(input(ctx, eval, score(30, Map.of())));
 
         for (int i = 1; i < result.recommendations().size(); i++) {
             assertTrue(result.recommendations().get(i - 1).priority()
-                >= result.recommendations().get(i).priority());
+                    >= result.recommendations().get(i).priority());
         }
     }
 
@@ -299,16 +327,22 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaCalcularCategoriaDominante() {
         var ctx = projectWith(Map.of());
-        var eval = evaluation(0.2,
-            List.of(AnalyzedDimension.REVENUE_MODEL, AnalyzedDimension.RISKS,
-                AnalyzedDimension.MVP, AnalyzedDimension.SCALABILITY),
-            List.of(AnalyzedDimension.REVENUE_MODEL, AnalyzedDimension.RISKS),
-            CompletenessEvaluation.MaturityLevel.EARLY, 0.3, 3);
+        var eval = evaluation(
+                0.2,
+                List.of(
+                        AnalyzedDimension.REVENUE_MODEL,
+                        AnalyzedDimension.RISKS,
+                        AnalyzedDimension.MVP,
+                        AnalyzedDimension.SCALABILITY),
+                List.of(AnalyzedDimension.REVENUE_MODEL, AnalyzedDimension.RISKS),
+                CompletenessEvaluation.MaturityLevel.EARLY,
+                0.3,
+                3);
         var result = engine.evaluate(input(ctx, eval, score(30, Map.of())));
 
         var counts = result.recommendations().stream()
-            .collect(java.util.stream.Collectors.groupingBy(
-                Recommendation::category, java.util.stream.Collectors.counting()));
+                .collect(java.util.stream.Collectors.groupingBy(
+                        Recommendation::category, java.util.stream.Collectors.counting()));
         var dominantCount = counts.getOrDefault(result.category(), 0L);
         var max = counts.values().stream().mapToLong(Long::longValue).max().orElse(0);
         assertEquals(max, dominantCount);
@@ -320,10 +354,13 @@ class RecommendationEngineTest {
     @Test
     void evaluate_deberiaCalcularConfianzaDeterminista() {
         var ctx = projectWith(Map.of(AnalyzedDimension.PROBLEM, "Problema bien definido"));
-        var eval = evaluation(0.6,
-            List.of(AnalyzedDimension.TARGET_CUSTOMER),
-            List.of(AnalyzedDimension.TARGET_CUSTOMER),
-            CompletenessEvaluation.MaturityLevel.DEVELOPING, 0.7, 4);
+        var eval = evaluation(
+                0.6,
+                List.of(AnalyzedDimension.TARGET_CUSTOMER),
+                List.of(AnalyzedDimension.TARGET_CUSTOMER),
+                CompletenessEvaluation.MaturityLevel.DEVELOPING,
+                0.7,
+                4);
         var r1 = engine.evaluate(input(ctx, eval, score(60, Map.of())));
         var r2 = engine.evaluate(input(ctx, eval, score(60, Map.of())));
 
@@ -331,6 +368,3 @@ class RecommendationEngineTest {
         assertTrue(r1.confidence() >= 0.0 && r1.confidence() <= 1.0);
     }
 }
-
-
-

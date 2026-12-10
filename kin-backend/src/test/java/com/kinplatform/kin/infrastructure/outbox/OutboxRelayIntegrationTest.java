@@ -1,15 +1,21 @@
 package com.kinplatform.platform.infrastructure.outbox;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
 import com.kinplatform.common.event.DomainEvent;
-import com.kinplatform.common.event.ReportGeneratedEvent;
 import com.kinplatform.common.event.DomainEventBus;
-import com.kinplatform.common.eventbus.port.OutboxEventPublisher;
+import com.kinplatform.common.event.ReportGeneratedEvent;
 import com.kinplatform.common.eventbus.domain.OutboxRecord;
 import com.kinplatform.common.eventbus.domain.OutboxStatus;
-import com.kinplatform.platform.infrastructure.outbox.OutboxRecordRowMapper;
+import com.kinplatform.common.eventbus.port.OutboxEventPublisher;
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,25 +28,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.times;
-
 @ExtendWith(SpringExtension.class)
-@SpringBootTest
+@SpringBootTest(properties = {"kin.outbox.relay.enabled=true", "kin.outbox.relay.poll-interval-ms=3600000"})
 @ActiveProfiles("test")
 class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSupport {
 
@@ -62,13 +54,16 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
     @Autowired
     private MeterRegistry meterRegistry;
 
+    @Autowired
+    private OutboxRelayProperties relayProperties;
+
     private static final String TEST_EVENT_TYPE = "com.kinplatform.common.event.ReportGeneratedEvent";
 
     @BeforeEach
     void setUp() {
         // Limpiar tabla antes de cada test
         jdbcTemplate.update("DELETE FROM domain_event_outbox");
-        Mockito.clearInvocations(domainEventBus);
+        Mockito.reset(domainEventBus);
     }
 
     @AfterEach
@@ -79,6 +74,7 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
     @Test
     @DisplayName("Publicación atómica y procesamiento: evento se publica y marca PUBLISHED")
     void publishAndProcess_eventIsPublishedAndMarked() {
+        double publishedBefore = counterValue("kin.outbox.published");
         UUID projectId = UUID.randomUUID();
         var event = new ReportGeneratedEvent(projectId, "PDF");
 
@@ -99,16 +95,17 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
         ArgumentCaptor<DomainEvent> eventCaptor = ArgumentCaptor.forClass(DomainEvent.class);
         verify(domainEventBus, times(1)).publish(eventCaptor.capture());
         assertThat(eventCaptor.getValue()).isInstanceOf(ReportGeneratedEvent.class);
-        assertThat(((ReportGeneratedEvent) eventCaptor.getValue()).aggregateId()).isEqualTo(projectId);
+        assertThat(((ReportGeneratedEvent) eventCaptor.getValue()).aggregateId())
+                .isEqualTo(projectId);
 
         // Verificar que el registro se marcó PUBLISHED
         var record = getOutboxRecord();
         assertThat(record.status()).isEqualTo(OutboxStatus.PUBLISHED);
         assertThat(record.publishedAt()).isNotNull();
 
-        // Verificar métricas
-        assertThat(getMetric("kin.outbox.published")).isEqualTo(1.0);
-        assertThat(getMetric("kin.outbox.pending")).isEqualTo(0.0);
+        // Verificar métricas (delta sobre contadores acumulativos del contexto compartido)
+        assertThat(counterValue("kin.outbox.published")).isEqualTo(publishedBefore + 1.0);
+        assertThat(gaugeValue("kin.outbox.pending")).isEqualTo(0.0);
     }
 
     @Test
@@ -116,7 +113,8 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
     void failedEvent_retriesAndThenDeadLetter() {
         // Configurar el bus para que falle siempre
         doThrow(new RuntimeException("Simulated bus failure"))
-                .when(domainEventBus).publish(any(DomainEvent.class));
+                .when(domainEventBus)
+                .publish(any(DomainEvent.class));
 
         UUID projectId = UUID.randomUUID();
         var event = new ReportGeneratedEvent(projectId, "PDF");
@@ -126,8 +124,10 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
             return null;
         });
 
-        int maxRetries = 3; // Configurado en test profile
-        int expectedFailures = maxRetries;
+        int maxRetries = relayProperties.getMaxRetries();
+        int expectedFailures = maxRetries - 1;
+        double failedBefore = counterValue("kin.outbox.failed");
+        double deadLetterBefore = counterValue("kin.outbox.dead_letter");
 
         // Ejecutar relé múltiples veces (cada llamada procesa el lote)
         for (int i = 1; i <= maxRetries + 1; i++) {
@@ -139,14 +139,15 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
         assertThat(record.status()).isEqualTo(OutboxStatus.DEAD_LETTER);
         assertThat(record.retryCount()).isEqualTo(maxRetries);
 
-        // Verificar métricas
-        assertThat(getMetric("kin.outbox.dead_letter")).isEqualTo(1.0);
-        assertThat(getMetric("kin.outbox.failed")).isEqualTo((double) expectedFailures);
+        // Verificar métricas (delta sobre contadores acumulativos del contexto compartido)
+        assertThat(counterValue("kin.outbox.dead_letter")).isEqualTo(deadLetterBefore + 1.0);
+        assertThat(counterValue("kin.outbox.failed")).isEqualTo(failedBefore + expectedFailures);
     }
 
     @Test
     @DisplayName("Métricas: contadores y gauge se actualizan correctamente")
     void metrics_areUpdatedCorrectly() {
+        double publishedBefore = counterValue("kin.outbox.published");
         UUID projectId = UUID.randomUUID();
         var event = new ReportGeneratedEvent(projectId, "PDF");
 
@@ -156,14 +157,14 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
         });
 
         // Antes del relé
-        assertThat(getMetric("kin.outbox.pending")).isEqualTo(1.0);
-        assertThat(getMetric("kin.outbox.published")).isEqualTo(0.0);
+        assertThat(gaugeValue("kin.outbox.pending")).isEqualTo(1.0);
+        assertThat(counterValue("kin.outbox.published")).isEqualTo(publishedBefore);
 
         relay.processPendingEvents();
 
         // Después del relé
-        assertThat(getMetric("kin.outbox.pending")).isEqualTo(0.0);
-        assertThat(getMetric("kin.outbox.published")).isEqualTo(1.0);
+        assertThat(gaugeValue("kin.outbox.pending")).isEqualTo(0.0);
+        assertThat(counterValue("kin.outbox.published")).isEqualTo(publishedBefore + 1.0);
 
         // Verificar timer existe
         assertThat(meterRegistry.find("kin.outbox.relay.duration").timer()).isNotNull();
@@ -212,16 +213,19 @@ class OutboxRelayIntegrationTest extends com.kinplatform.test.PostgresTestSuppor
 
     private OutboxRecord getOutboxRecord() {
         return jdbcTemplate.queryForObject(
-                "SELECT id, aggregate_id, event_type, payload, metadata, status, retry_count, " +
-                        "created_at, published_at, last_error " +
-                        "FROM domain_event_outbox ORDER BY created_at DESC LIMIT 1",
+                "SELECT id, aggregate_id, event_type, payload, metadata, status, retry_count, "
+                        + "created_at, published_at, last_error "
+                        + "FROM domain_event_outbox ORDER BY created_at DESC LIMIT 1",
                 new OutboxRecordRowMapper());
     }
 
-    private double getMetric(String name) {
-        return meterRegistry.find(name).counter().count();
+    private double counterValue(String name) {
+        Counter counter = meterRegistry.find(name).counter();
+        return counter == null ? 0.0 : counter.count();
+    }
+
+    private double gaugeValue(String name) {
+        Gauge gauge = meterRegistry.find(name).gauge();
+        return gauge == null ? 0.0 : gauge.value();
     }
 }
-
-
-

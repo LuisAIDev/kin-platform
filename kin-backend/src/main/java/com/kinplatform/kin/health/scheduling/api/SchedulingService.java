@@ -1,11 +1,13 @@
 package com.kinplatform.kin.health.scheduling.api;
 
-import com.kinplatform.common.event.DomainEvent;
-import com.kinplatform.common.event.DomainEventBus;
-import com.kinplatform.common.eventbus.port.OutboxEventPublisher;
 import com.kinplatform.common.audit.api.AuditService;
 import com.kinplatform.common.audit.domain.AuditAction;
 import com.kinplatform.common.audit.domain.AuditResourceType;
+import com.kinplatform.common.event.DomainEvent;
+import com.kinplatform.common.event.DomainEventBus;
+import com.kinplatform.common.eventbus.port.OutboxEventPublisher;
+import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.common.user.UserRole;
 import com.kinplatform.kin.health.physician.access.RelationshipAccessValidator;
 import com.kinplatform.kin.health.scheduling.config.SchedulingProperties;
 import com.kinplatform.kin.health.scheduling.domain.PhysicianAvailability;
@@ -18,8 +20,6 @@ import com.kinplatform.kin.health.scheduling.port.PhysicianAvailabilityRepositor
 import com.kinplatform.kin.health.telemedicine.domain.Appointment;
 import com.kinplatform.kin.health.telemedicine.domain.Appointment.AppointmentStatus;
 import com.kinplatform.kin.health.telemedicine.port.AppointmentRepository;
-import com.kinplatform.common.user.UserRepository;
-import com.kinplatform.common.user.UserRole;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -64,8 +64,15 @@ public class SchedulingService {
             UserRepository userRepository,
             SchedulingProperties properties,
             AuditService auditService) {
-        this(availabilityRepository, appointmentRepository, accessValidator, userRepository, properties, auditService,
-                null, null);
+        this(
+                availabilityRepository,
+                appointmentRepository,
+                accessValidator,
+                userRepository,
+                properties,
+                auditService,
+                null,
+                null);
     }
 
     @Autowired
@@ -101,8 +108,9 @@ public class SchedulingService {
         requireEnabled();
         requirePhysicianRole(physicianId);
 
-        PhysicianAvailability existing =
-                availabilityRepository.findByPhysicianIdAndDayOfWeek(physicianId, dayOfWeek).orElse(null);
+        PhysicianAvailability existing = availabilityRepository
+                .findByPhysicianIdAndDayOfWeek(physicianId, dayOfWeek)
+                .orElse(null);
         UUID id = existing == null ? UUID.randomUUID() : existing.id();
         OffsetDateTime createdAt = existing == null ? OffsetDateTime.now() : existing.createdAt();
         PhysicianAvailability availability = PhysicianAvailability.of(
@@ -156,11 +164,10 @@ public class SchedulingService {
         // Filtra los slots ocupados por citas abiertas (PENDIENTE/CONFIRMADA) ese día.
         OffsetDateTime dayStart = date.atStartOfDay().atZone(zone).toOffsetDateTime();
         OffsetDateTime dayEnd = date.plusDays(1).atStartOfDay().atZone(zone).toOffsetDateTime();
-        List<Appointment> occupied = appointmentRepository
-                .findByPhysicianIdAndScheduledAtBetween(physicianId, dayStart, dayEnd)
-                .stream()
-                .filter(Appointment::isOpen)
-                .toList();
+        List<Appointment> occupied =
+                appointmentRepository.findByPhysicianIdAndScheduledAtBetween(physicianId, dayStart, dayEnd).stream()
+                        .filter(Appointment::isOpen)
+                        .toList();
         return slots.stream()
                 .filter(slot -> !isOccupied(slot, availability.slotDurationMinutes(), occupied))
                 .toList();
@@ -197,8 +204,13 @@ public class SchedulingService {
                 false);
         Appointment saved = appointmentRepository.save(appointment);
         publish(new AppointmentRequestedEvent(saved.id(), patientId, physicianId));
-        auditService.logAccess(patientId, AuditAction.REQUEST_APPOINTMENT, AuditResourceType.CITA, saved.id(),
-                patientId, java.util.Map.of());
+        auditService.logAccess(
+                patientId,
+                AuditAction.REQUEST_APPOINTMENT,
+                AuditResourceType.CITA,
+                saved.id(),
+                patientId,
+                java.util.Map.of());
         log.info("SchedulingService: cita solicitada paciente {} → médico {}", patientId, physicianId);
         return saved;
     }
@@ -213,8 +225,13 @@ public class SchedulingService {
         accessValidator.requireActiveRelationship(physicianId, appointment.patientId());
         Appointment saved = appointmentRepository.save(appointment.confirmed());
         publish(new AppointmentConfirmedEvent(saved.id(), saved.patientId(), physicianId));
-        auditService.logAccess(physicianId, AuditAction.CONFIRM_APPOINTMENT, AuditResourceType.CITA, saved.id(),
-                saved.patientId(), java.util.Map.of());
+        auditService.logAccess(
+                physicianId,
+                AuditAction.CONFIRM_APPOINTMENT,
+                AuditResourceType.CITA,
+                saved.id(),
+                saved.patientId(),
+                java.util.Map.of());
         log.info("SchedulingService: cita {} confirmada por médico {}", appointmentId, physicianId);
         return saved;
     }
@@ -231,14 +248,20 @@ public class SchedulingService {
         }
         Appointment saved = appointmentRepository.save(appointment.canceled(reason));
         publish(new AppointmentCanceledEvent(saved.id(), saved.patientId(), saved.physicianId(), reason));
-        auditService.logAccess(userId, AuditAction.CANCEL_APPOINTMENT, AuditResourceType.CITA, saved.id(),
-                saved.patientId(), java.util.Map.of("reason", reason == null ? "" : reason));
+        auditService.logAccess(
+                userId,
+                AuditAction.CANCEL_APPOINTMENT,
+                AuditResourceType.CITA,
+                saved.id(),
+                saved.patientId(),
+                java.util.Map.of("reason", reason == null ? "" : reason));
         log.info("SchedulingService: cita {} cancelada por {}", appointmentId, userId);
         return saved;
     }
 
     @Transactional
-    public Appointment rescheduleAppointment(UUID appointmentId, UUID userId, OffsetDateTime newScheduledAt, String reason) {
+    public Appointment rescheduleAppointment(
+            UUID appointmentId, UUID userId, OffsetDateTime newScheduledAt, String reason) {
         requireEnabled();
         Appointment old = requireAppointment(appointmentId);
         if (!old.involves(userId)) {
@@ -268,8 +291,13 @@ public class SchedulingService {
         appointmentRepository.save(old.rescheduled());
         Appointment saved = appointmentRepository.save(newAppointment);
         publish(new AppointmentRescheduledEvent(old.id(), saved.id(), old.patientId(), old.physicianId()));
-        auditService.logAccess(userId, AuditAction.RESCHEDULE_APPOINTMENT, AuditResourceType.CITA, saved.id(),
-                old.patientId(), java.util.Map.of("from", old.id(), "newScheduledAt", newScheduledAt.toString()));
+        auditService.logAccess(
+                userId,
+                AuditAction.RESCHEDULE_APPOINTMENT,
+                AuditResourceType.CITA,
+                saved.id(),
+                old.patientId(),
+                java.util.Map.of("from", old.id(), "newScheduledAt", newScheduledAt.toString()));
         log.info("SchedulingService: cita {} reprogramada a {} por {}", appointmentId, newScheduledAt, userId);
         return saved;
     }
@@ -283,8 +311,13 @@ public class SchedulingService {
         }
         accessValidator.requireActiveRelationship(physicianId, appointment.patientId());
         Appointment completed = appointmentRepository.save(appointment.completed());
-        auditService.logAccess(physicianId, AuditAction.COMPLETE_APPOINTMENT, AuditResourceType.CITA, completed.id(),
-                completed.patientId(), java.util.Map.of());
+        auditService.logAccess(
+                physicianId,
+                AuditAction.COMPLETE_APPOINTMENT,
+                AuditResourceType.CITA,
+                completed.id(),
+                completed.patientId(),
+                java.util.Map.of());
         return completed;
     }
 
@@ -316,25 +349,27 @@ public class SchedulingService {
         if (scheduledAt == null || scheduledAt.isBefore(OffsetDateTime.now())) {
             throw new SlotNotAvailableException(scheduledAt == null ? null : scheduledAt.toLocalDateTime());
         }
+        ZoneId zone = ZoneId.systemDefault();
+        OffsetDateTime localScheduledAt = scheduledAt.atZoneSameInstant(zone).toOffsetDateTime();
         PhysicianAvailability availability = availabilityRepository
-                .findByPhysicianIdAndDayOfWeek(physicianId, scheduledAt.getDayOfWeek())
+                .findByPhysicianIdAndDayOfWeek(physicianId, localScheduledAt.getDayOfWeek())
                 .filter(PhysicianAvailability::isActive)
                 .orElseThrow(() -> new SlotNotAvailableException(scheduledAt.toLocalDateTime()));
 
-        LocalTime start = scheduledAt.toLocalTime();
+        LocalTime start = localScheduledAt.toLocalTime();
         LocalTime end = start.plusMinutes(durationMinutes);
-        if (start.isBefore(availability.startTime()) || end.isAfter(availability.endTime())
+        if (start.isBefore(availability.startTime())
+                || end.isAfter(availability.endTime())
                 || end.isBefore(availability.startTime())) {
             throw new SlotNotAvailableException(scheduledAt.toLocalDateTime());
         }
 
         OffsetDateTime from = scheduledAt.minusHours(4);
         OffsetDateTime to = scheduledAt.plusHours(4);
-        List<Appointment> around = appointmentRepository
-                .findByPhysicianIdAndScheduledAtBetween(physicianId, from, to)
-                .stream()
-                .filter(Appointment::isOpen)
-                .toList();
+        List<Appointment> around =
+                appointmentRepository.findByPhysicianIdAndScheduledAtBetween(physicianId, from, to).stream()
+                        .filter(Appointment::isOpen)
+                        .toList();
         if (isOccupied(scheduledAt, durationMinutes, around)) {
             throw new SlotNotAvailableException(scheduledAt.toLocalDateTime());
         }
@@ -342,7 +377,8 @@ public class SchedulingService {
 
     private boolean isOccupied(OffsetDateTime start, int durationMinutes, List<Appointment> open) {
         OffsetDateTime end = start.plusMinutes(durationMinutes);
-        return open.stream().anyMatch(a -> a.scheduledAt().isBefore(end) && a.endAt().isAfter(start));
+        return open.stream()
+                .anyMatch(a -> a.scheduledAt().isBefore(end) && a.endAt().isAfter(start));
     }
 
     private void requirePhysicianRole(UUID physicianId) {
@@ -372,6 +408,3 @@ public class SchedulingService {
         }
     }
 }
-
-
-
