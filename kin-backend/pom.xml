@@ -147,6 +147,12 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- HAPI FHIR R4 (modelo, parser y estructuras) - Módulo de interoperabilidad -->
+        <dependency>
+            <groupId>ca.uhn.hapi.fhir</groupId>
+            <artifactId>hapi-fhir-structures-r4</artifactId>
+        </dependency>
+
         <!-- Redis (caché distribuida opcional) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -269,6 +275,13 @@
         <dependency>
             <groupId>org.awaitility</groupId>
             <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- WireMock - servidor HTTP simulado para tests del cliente IHCE (Fase 3) -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
             <scope>test</scope>
         </dependency>
 

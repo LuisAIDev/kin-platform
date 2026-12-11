@@ -55,6 +55,8 @@
         <spring-ai.version>1.1.7</spring-ai.version>
         <opennlp.version>2.3.1</opennlp.version>
         <lombok.version>1.18.34</lombok.version>
+        <hapi-fhir.version>7.6.1</hapi-fhir.version>
+        <wiremock.version>3.13.2</wiremock.version>
 
         <!-- Dependencias con versión fija (antes hardcodeadas en kin-backend) -->
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
@@ -95,6 +97,14 @@
             </dependency>
 
             <!-- Dependencias con gestión propia (no cubiertas por Spring Boot parent) -->
+            <!-- HAPI FHIR R4: solo estructuras/modelo. Se fija 7.6.1 porque es la última
+                 línea alineada con Spring 6.1 (Spring Boot 3.2.5); HAPI 8+ pide Spring 6.2 y
+                 HAPI 9 pide Spring 7/Jackson 3. No se importa su BOM por el mismo motivo. -->
+            <dependency>
+                <groupId>ca.uhn.hapi.fhir</groupId>
+                <artifactId>hapi-fhir-structures-r4</artifactId>
+                <version>${hapi-fhir.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.apache.opennlp</groupId>
                 <artifactId>opennlp-tools</artifactId>
@@ -193,6 +203,12 @@
                 <groupId>org.awaitility</groupId>
                 <artifactId>awaitility</artifactId>
                 <version>${awaitility.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.wiremock</groupId>
+                <artifactId>wiremock-standalone</artifactId>
+                <version>${wiremock.version}</version>
                 <scope>test</scope>
             </dependency>
         </dependencies>

@@ -144,6 +144,14 @@ deepseek:
 # Control de consumo de IA (Fase 1)
 # -----------------------------------------------------------
 kin:
+  # -----------------------------------------------------------
+  # Interoperabilidad FHIR / RDA (bounded context kin.interop)
+  # -----------------------------------------------------------
+  interop:
+    # Master switch del bounded context de interoperabilidad.
+    enabled: ${KIN_INTEROP_ENABLED:true}
+    # Perfil activo: GENERIC_FHIR (FHIR R4 base) | COLOMBIA (RDA).
+    profile: ${KIN_INTEROP_PROFILE:GENERIC_FHIR}
   ai:
     # Kill-switch global de IA. false = ninguna petición sale al proveedor
     # (triaje/diferencial siguen operativos). Perfil onprem-strict lo apaga.
