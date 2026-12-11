@@ -39,6 +39,20 @@ kin:
     # nivel de servicio con mocks.
     cost-control:
       enabled: false
+  interop:
+    # Tests: el transporte IHCE no realiza llamadas salientes. Los valores
+    # quedan vacíos y deshabilitados para que el contexto arranque sin
+    # credenciales reales (la validación ocurre solo al radicar).
+    ihce:
+      enabled: false
+      base-url: ""
+      subscription-key: ""
+      entra-id:
+        tenant-id: ""
+        client-id: ""
+        client-secret: ""
+        scope: ""
+        token-endpoint: ""
   # Tests: deshabilitar relé del outbox por defecto (se habilita en tests específicos)
   outbox:
     relay:

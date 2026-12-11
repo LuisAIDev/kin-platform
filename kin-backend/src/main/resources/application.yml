@@ -152,6 +152,26 @@ kin:
     enabled: ${KIN_INTEROP_ENABLED:true}
     # Perfil activo: GENERIC_FHIR (FHIR R4 base) | COLOMBIA (RDA).
     profile: ${KIN_INTEROP_PROFILE:GENERIC_FHIR}
+    # Transporte saliente al IHCE (MINSALUD). Deshabilitado por defecto:
+    # requiere credenciales reales y conectividad.
+    ihce:
+      enabled: ${KIN_INTEROP_IHCE_ENABLED:false}
+      base-url: ${KIN_INTEROP_IHCE_BASE_URL:}
+      bundle-path: ${KIN_INTEROP_IHCE_BUNDLE_PATH:/rda/Bundle}
+      # Nunca versionar este valor: se inyecta desde el entorno/secret manager.
+      subscription-key: ${KIN_INTEROP_IHCE_SUBSCRIPTION_KEY:}
+      connect-timeout-millis: ${KIN_INTEROP_IHCE_CONNECT_TIMEOUT_MILLIS:5000}
+      read-timeout-millis: ${KIN_INTEROP_IHCE_READ_TIMEOUT_MILLIS:15000}
+      max-attempts: ${KIN_INTEROP_IHCE_MAX_ATTEMPTS:3}
+      retry-backoff-millis: ${KIN_INTEROP_IHCE_RETRY_BACKOFF_MILLIS:500}
+      # Credenciales OAuth2 Client Credentials de Microsoft Entra ID.
+      entra-id:
+        tenant-id: ${KIN_INTEROP_IHCE_ENTRA_ID_TENANT_ID:}
+        client-id: ${KIN_INTEROP_IHCE_ENTRA_ID_CLIENT_ID:}
+        client-secret: ${KIN_INTEROP_IHCE_ENTRA_ID_CLIENT_SECRET:}
+        scope: ${KIN_INTEROP_IHCE_ENTRA_ID_SCOPE:}
+        token-endpoint: ${KIN_INTEROP_IHCE_ENTRA_ID_TOKEN_ENDPOINT:}
+        expiry-skew-seconds: ${KIN_INTEROP_IHCE_ENTRA_ID_EXPIRY_SKEW_SECONDS:60}
   ai:
     # Kill-switch global de IA. false = ninguna petición sale al proveedor
     # (triaje/diferencial siguen operativos). Perfil onprem-strict lo apaga.

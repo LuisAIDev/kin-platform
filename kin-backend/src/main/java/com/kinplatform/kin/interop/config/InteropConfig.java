@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
  * único y reutilizable (su creación es costosa).</p>
  */
 @Configuration
-@EnableConfigurationProperties(InteropProperties.class)
+@EnableConfigurationProperties({InteropProperties.class, IhceProperties.class})
 @ConditionalOnProperty(prefix = "kin.interop", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class InteropConfig {
 
