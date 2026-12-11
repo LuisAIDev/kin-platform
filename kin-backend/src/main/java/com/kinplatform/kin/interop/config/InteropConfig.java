@@ -5,6 +5,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
  * Wiring del bounded context de interoperabilidad.
@@ -21,5 +23,23 @@ public class InteropConfig {
     @Bean
     public FhirContext fhirContext() {
         return FhirContext.forR4();
+    }
+
+    /**
+     * Executor dedicado a las radicaciones asíncronas al IHCE.
+     *
+     * <p>Evita bloquear el hilo del {@code OutboxRelay} mientras se realizan las
+     * llamadas HTTP y acota la concurrencia para no saturar el API Management.</p>
+     */
+    @Bean(name = "interopTaskExecutor")
+    public TaskExecutor interopTaskExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("interop-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(10);
+        return executor;
     }
 }
