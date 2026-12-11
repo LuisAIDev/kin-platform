@@ -19,6 +19,16 @@ spring:
     name: kin-backend
 
   # -----------------------------------------------------------
+  # Perfiles
+  # -----------------------------------------------------------
+  # `onprem` (hospital) reutiliza el contrato de `prod` (validación de
+  # esquema, cookies seguras, clientes reales en vez de stubs) y añade sus
+  # propios controles en application-onprem.yml.
+  profiles:
+    group:
+      onprem: prod
+
+  # -----------------------------------------------------------
   # Multipart — subida de documentos del proyecto (POST /documents).
   # El límite real de la aplicación es 10 MB (validado en el servicio);
   # los límites de Tomcat se dejan algo por encima para que el archivo

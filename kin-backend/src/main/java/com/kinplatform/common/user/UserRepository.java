@@ -18,6 +18,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
+    /** Indica si ya existe al menos un usuario con el rol indicado (bootstrap on-premise). */
+    boolean existsByRole(UserRole role);
+
     /** Médicos con un estado de verificación concreto (p. ej. PENDING para el panel de ADMIN). */
     List<User> findByRoleAndPhysicianVerificationStatus(UserRole role, PhysicianVerificationStatus verificationStatus);
 

@@ -1,0 +1,84 @@
+# ============================================================
+# KIN Platform — ON-PREMISE profile (hospital / IPS)
+# ============================================================
+# Perfil de despliegue dentro de la infraestructura del hospital.
+# Extiende `prod` (validación de esquema, cookies seguras, mail fail-fast)
+# y aplica los controles propios de una instalación on-premise:
+#   - Licenciamiento obligatorio (fail-fast si falta la licencia).
+#   - IA saliente apagada: ningún dato clínico sale del hospital.
+#   - Semilla de administrador inicial desde variables de entorno.
+#   - Logging menos verboso que `prod`.
+#
+# Activar con: SPRING_PROFILES_ACTIVE=onprem
+# El grupo de perfiles `onprem -> prod` vive en application.yml (Spring no
+# permite spring.profiles.include dentro de un documento profile-specific).
+# El validador OnPremiseSecurityValidator (@Profile("onprem")) aborta el
+# arranque si faltan secretos o si se usan valores de prueba.
+# ============================================================
+spring:
+  # Datasource: se aceptan nombres de variables de Compose (POSTGRES_*)
+  # además del contrato de `prod` (DATABASE_*). El password NO tiene
+  # default: el arranque falla si no está configurado.
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://postgres:5432/${POSTGRES_DB:kin_db}}
+    username: ${DATABASE_USER:${POSTGRES_USER:kin_app}}
+    password: ${DATABASE_PASSWORD:${POSTGRES_PASSWORD:}}
+
+  # Un `.env` en el filesystem no es una fuente confiable en un servidor
+  # de hospital: los secretos entran solo por variables de entorno.
+  jpa:
+    show-sql: false
+
+# dotenv deshabilitado en on-premise.
+springdotenv:
+  enabled: false
+
+# Licenciamiento: en un hospital la licencia es obligatoria.
+kin:
+  licensing:
+    enabled: true
+    product: ${KIN_PRODUCT:medical}
+  license:
+    file-path: ${KIN_LICENSE_PATH:/opt/kin/config/license.key}
+    fail-fast: true
+
+  # Privacidad: ningún dato sale hacia proveedores de IA.
+  ai:
+    enabled: false
+    redaction:
+      enabled: true
+      mode: STRUCTURED_ONLY
+  aiassist:
+    enabled: false
+
+  # Interoperabilidad saliente deshabilitada salvo configuración explícita.
+  interop:
+    ihce:
+      enabled: ${KIN_INTEROP_IHCE_ENABLED:false}
+
+  # Bootstrap del primer administrador (OnPremiseAdminBootstrap).
+  # Solo se exigen si la base aún no tiene ningún usuario ADMIN.
+  onprem:
+    admin:
+      email: ${KIN_ADMIN_EMAIL:}
+      initial-password: ${KIN_ADMIN_INITIAL_PASSWORD:}
+
+# Detrás del reverse proxy TLS del hospital.
+server:
+  forward-headers-strategy: framework
+
+# Superficie mínima de Actuator (los endpoints restantes siguen en ADMIN).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    com.kinplatform: INFO
+    org.springframework.ai: WARN
