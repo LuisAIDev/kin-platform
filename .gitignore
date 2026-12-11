@@ -26,6 +26,9 @@ Desktop.ini
 
 # Docker
 docker-compose.override.yml
+# Overrides locales de prueba on-premise (bypass de licencia/correo; nunca commitear)
+docker-compose.onprem.local.yml
+docker-compose.onprem.bypass.yml
 
 # Session transcripts / logs
 Iniciando_proyecto.md
