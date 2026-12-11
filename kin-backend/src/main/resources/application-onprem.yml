@@ -62,6 +62,11 @@ kin:
     admin:
       email: ${KIN_ADMIN_EMAIL:}
       initial-password: ${KIN_ADMIN_INITIAL_PASSWORD:}
+      # Vertical del administrador inicial. Por defecto MEDICAL para que el
+      # admin del hospital aterrice en la interfaz de salud.
+      # Valores recomendados: MEDICAL | SALUD_PERSONAL | SALUD_PROFESIONAL |
+      # EMPRESAS (se normaliza a mayúsculas).
+      platform: ${KIN_ADMIN_PLATFORM:MEDICAL}
 
 # Detrás del reverse proxy TLS del hospital.
 server:

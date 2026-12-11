@@ -1,0 +1,53 @@
+# ============================================================
+# KIN Platform — Caddyfile del reverse proxy on-premise
+# ============================================================
+# TLS automático (Let's Encrypt / ZeroSSL) para un dominio público.
+# Requisitos:
+#   - KIN_PUBLIC_HOST debe resolver (A/AAAA) a este servidor.
+#   - Puertos 80 y 443 accesibles desde Internet.
+#
+# Instalación en LAN sin dominio público:
+#   1) Cambia el bloque de sitio a: https://kin.hospital.local
+#   2) Descomenta `tls internal` al final del bloque.
+#   3) Instala en los clientes la CA raíz de Caddy:
+#      /data/caddy/pki/authorities/local/root.crt (volumen kin_caddy_data).
+# ============================================================
+
+{
+	email {$KIN_TLS_EMAIL:admin@localhost}
+}
+
+{$KIN_PUBLIC_HOST:kin.hospital.local} {
+	encode zstd gzip
+
+	# Cabeceras de seguridad (el backend ya aplica las suyas; aquí se
+	# refuerzan en el borde para HTML/estáticos del frontend).
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		-Server
+	}
+
+	# Sonda simple del proxy (sin tocar el backend).
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# API: incluye SSE (chat/stream) -> flush inmediato por chunk.
+	handle /api/v1/* {
+		reverse_proxy kin-backend:8080 {
+			flush_interval -1
+		}
+	}
+
+	# Frontend KIN Medical (Next.js).
+	handle {
+		reverse_proxy kin-frontend-medical:3001
+	}
+
+	# LAN / CA interna: descomenta para emitir certificado con la CA de Caddy.
+	# tls internal
+}

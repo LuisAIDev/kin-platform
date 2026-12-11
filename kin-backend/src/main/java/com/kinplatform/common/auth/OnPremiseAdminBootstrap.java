@@ -40,16 +40,19 @@ public class OnPremiseAdminBootstrap implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final String adminEmail;
     private final String adminInitialPassword;
+    private final String adminPlatform;
 
     public OnPremiseAdminBootstrap(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             @Value("${kin.onprem.admin.email:}") String adminEmail,
-            @Value("${kin.onprem.admin.initial-password:}") String adminInitialPassword) {
+            @Value("${kin.onprem.admin.initial-password:}") String adminInitialPassword,
+            @Value("${kin.onprem.admin.platform:MEDICAL}") String adminPlatform) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminEmail = adminEmail;
         this.adminInitialPassword = adminInitialPassword;
+        this.adminPlatform = adminPlatform;
     }
 
     @Override
@@ -61,6 +64,7 @@ public class OnPremiseAdminBootstrap implements ApplicationRunner {
 
         String email = normalize(adminEmail);
         String password = adminInitialPassword == null ? "" : adminInitialPassword;
+        String platform = normalizePlatform(adminPlatform);
 
         if (email.isBlank() || password.isBlank()) {
             throw new IllegalStateException(
@@ -85,7 +89,7 @@ public class OnPremiseAdminBootstrap implements ApplicationRunner {
                 .passwordHash(passwordEncoder.encode(password))
                 .fullName("Administrador KIN")
                 .role(UserRole.ADMIN)
-                .platform("EMPRESAS")
+                .platform(platform)
                 .isActive(true)
                 .emailVerified(true)
                 .healthDataConsent(true)
@@ -100,5 +104,17 @@ public class OnPremiseAdminBootstrap implements ApplicationRunner {
 
     private static String normalize(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT).trim();
+    }
+
+    /**
+     * Normaliza la vertical del administrador inicial. {@code KIN_ADMIN_PLATFORM}
+     * permite que el ADMIN del hospital aterrice en la interfaz de salud; el
+     * valor por defecto ({@code MEDICAL}) se define en {@code application-onprem.yml}.
+     */
+    private static String normalizePlatform(String value) {
+        if (value == null || value.isBlank()) {
+            return "MEDICAL";
+        }
+        return value.trim().toUpperCase(Locale.ROOT);
     }
 }

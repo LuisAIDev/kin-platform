@@ -185,6 +185,29 @@ Decisión congelamiento (2026-12-09): PMD → baseline
 se limpiarán en la fase futura de refactorización; los 4 HIGH de SpotBugs son
 bloqueantes para el piloto.
 
+## Deuda funcional: forzar cambio de contraseña inicial (on-premise)
+
+> Añadido: 2026-12-11 (Fase 2 — infraestructura on-premise).
+
+`OnPremiseAdminBootstrap` crea el primer `ADMIN` del hospital con
+`KIN_ADMIN_INITIAL_PASSWORD`, pero **no obliga a cambiarla** en el primer
+inicio de sesión. Es una práctica de seguridad recomendada (contraseña
+temporal de un solo uso) que se pospone a una fase futura porque **no bloquea
+la instalación**.
+
+- **Contexto:** la contraseña inicial vive en `.env.onprem` (permisos 600) y
+  el operador puede rotarla manualmente; el riesgo es acotado mientras el
+  archivo no se exponga.
+- **Propuesta:** añadir `must_change_password` (boolean) a `users` y una
+  migración Flyway; el bootstrap la marca `true`; `AuthServiceImpl.login`
+  devuelve un estado `PASSWORD_CHANGE_REQUIRED` y el backend limita la sesión
+  a `POST /auth/change-password` hasta que se cambie.
+- **Criterios de aceptación:** el admin inicial no puede usar la app con la
+  clave temporal; el cambio queda auditado (`AuditService`); tests de
+  integración de login/bootstrap en verde.
+- **Cuándo:** antes del primer piloto hospitalario real (junto con los 4 bugs
+  HIGH de SpotBugs pendientes).
+
 ## Notas operativas
 
 - `spotless:apply` se aplicó sobre **todos** los archivos incluidos en el ratchet

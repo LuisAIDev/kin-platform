@@ -22,6 +22,7 @@ class OnPremiseAdminBootstrapTest {
 
     private static final String EMAIL = "admin@hospital.test";
     private static final String PASSWORD = "Hospital-Admin-2026!";
+    private static final String PLATFORM = "MEDICAL";
 
     private UserRepository userRepository;
     private PasswordEncoder passwordEncoder;
@@ -56,8 +57,33 @@ class OnPremiseAdminBootstrapTest {
         assertThat(created.getEmail()).isEqualTo(EMAIL);
         assertThat(created.getPasswordHash()).isEqualTo("encoded-password");
         assertThat(created.getRole()).isEqualTo(UserRole.ADMIN);
+        assertThat(created.getPlatform()).isEqualTo(PLATFORM);
         assertThat(created.getIsActive()).isTrue();
         assertThat(created.getEmailVerified()).isTrue();
+    }
+
+    @Test
+    void usesTheConfiguredAdminPlatform() {
+        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        bootstrap(EMAIL, PASSWORD, "salud_profesional").run(null);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getPlatform()).isEqualTo("SALUD_PROFESIONAL");
+    }
+
+    @Test
+    void defaultsToMedicalWhenPlatformIsBlank() {
+        when(userRepository.existsByRole(UserRole.ADMIN)).thenReturn(false);
+        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        bootstrap(EMAIL, PASSWORD, "  ").run(null);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertThat(captor.getValue().getPlatform()).isEqualTo("MEDICAL");
     }
 
     @Test
@@ -103,6 +129,10 @@ class OnPremiseAdminBootstrapTest {
     }
 
     private OnPremiseAdminBootstrap bootstrap(String email, String password) {
-        return new OnPremiseAdminBootstrap(userRepository, passwordEncoder, email, password);
+        return bootstrap(email, password, PLATFORM);
+    }
+
+    private OnPremiseAdminBootstrap bootstrap(String email, String password, String platform) {
+        return new OnPremiseAdminBootstrap(userRepository, passwordEncoder, email, password, platform);
     }
 }

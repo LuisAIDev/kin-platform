@@ -6,6 +6,9 @@
 .env
 .env.local
 .env.*.local
+# On-premise real env (contiene secretos). El .example SÍ se versiona.
+.env.onprem
+.env.onprem.local
 
 # IDE
 .idea/
