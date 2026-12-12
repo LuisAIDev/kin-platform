@@ -35,7 +35,8 @@ public class AdminUserService {
     @Transactional(readOnly = true)
     public List<PendingPhysicianResponse> pendingPhysicians() {
         return userRepository
-                .findByPhysicianVerificationStatus(PhysicianVerificationStatus.PENDING)
+                .findMedicalByPhysicianVerificationStatus(
+                        PhysicianVerificationStatus.PENDING, UserRole.PATIENT, UserRole.PHYSICIAN)
                 .stream()
                 .map(u -> PendingPhysicianResponse.builder()
                         .id(u.getId())

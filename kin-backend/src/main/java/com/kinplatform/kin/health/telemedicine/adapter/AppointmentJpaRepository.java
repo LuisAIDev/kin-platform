@@ -20,6 +20,8 @@ public interface AppointmentJpaRepository extends JpaRepository<AppointmentEntit
 
     long countByPhysicianIdAndStatus(UUID physicianId, AppointmentStatus status);
 
+    long countByStatusIn(Collection<AppointmentStatus> statuses);
+
     long countByPatientIdAndStatusInAndScheduledAtGreaterThanEqual(
             UUID patientId, Collection<AppointmentStatus> statuses, OffsetDateTime from);
 

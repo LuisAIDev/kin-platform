@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -32,6 +34,80 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * {@code role=PHYSICIAN} (Alternativa B: la capacidad se desacopla del rol).
      */
     List<User> findByPhysicianVerificationStatus(PhysicianVerificationStatus verificationStatus);
+
+    /**
+     * Solicitudes profesionales en el estado indicado que pertenecen a la
+     * vertical médica. Se considera "vertical médica" a cualquier persona con
+     * capacidad de paciente o médico (role PATIENT/PHYSICIAN, consentimiento de
+     * datos de salud o un estado de verificación profesional no nulo). Esto
+     * incluye a usuarios FREE/PREMIUM que solicitaron capacidad profesional
+     * (ADR-039) y excluye a personas puramente empresariales.
+     */
+    @Query(
+            "SELECT u FROM User u WHERE u.physicianVerificationStatus = :status "
+                    + "AND (u.role = :patientRole OR u.role = :physicianRole "
+                    + "OR u.healthDataConsent = true OR u.physicianVerificationStatus IS NOT NULL) "
+                    + "ORDER BY u.createdAt ASC")
+    List<User> findMedicalByPhysicianVerificationStatus(
+            @Param("status") PhysicianVerificationStatus status,
+            @Param("patientRole") UserRole patientRole,
+            @Param("physicianRole") UserRole physicianRole);
+
+    /** Pacientes de la vertical médica (PatientAccess: role PATIENT o consentimiento de salud). */
+    @Query("SELECT count(u) FROM User u WHERE u.role = :patientRole OR u.healthDataConsent = true")
+    long countMedicalPatients(@Param("patientRole") UserRole patientRole);
+
+    /**
+     * Médicos de la vertical médica (PhysicianAccess): APPROVED para cualquier
+     * persona, o rol PHYSICIAN legacy con estado nulo (provisionado/aprobado).
+     */
+    @Query(
+            "SELECT count(u) FROM User u WHERE u.physicianVerificationStatus = :approved "
+                    + "OR (u.role = :physicianRole AND u.physicianVerificationStatus IS NULL)")
+    long countMedicalPhysicians(
+            @Param("approved") PhysicianVerificationStatus approved,
+            @Param("physicianRole") UserRole physicianRole);
+
+    /** Conteo de solicitudes en un estado de verificación (p. ej. PENDING). */
+    long countByPhysicianVerificationStatus(PhysicianVerificationStatus verificationStatus);
+
+    /**
+     * Búsqueda paginada de personas de la vertical médica con filtros opcionales
+     * por rol, estado de verificación, capacidad y texto (nombre/email).
+     */
+    @Query(
+            value =
+                    "SELECT u FROM User u WHERE "
+                            + "(u.role = :patientRole OR u.role = :physicianRole "
+                            + "OR u.healthDataConsent = true OR u.physicianVerificationStatus IS NOT NULL) "
+                            + "AND (:role IS NULL OR u.role = :role) "
+                            + "AND (:verificationStatus IS NULL OR u.physicianVerificationStatus = :verificationStatus) "
+                            + "AND (:capability IS NULL "
+                            + "     OR (:capability = 'PATIENT' AND (u.role = :patientRole OR u.healthDataConsent = true)) "
+                            + "     OR (:capability = 'PHYSICIAN' AND (u.physicianVerificationStatus = :approved "
+                            + "          OR (u.role = :physicianRole AND u.physicianVerificationStatus IS NULL)))) "
+                            + "AND (:q IS NULL OR LOWER(u.fullName) LIKE :q OR LOWER(u.email) LIKE :q) "
+                            + "ORDER BY u.createdAt DESC",
+            countQuery =
+                    "SELECT count(u) FROM User u WHERE "
+                            + "(u.role = :patientRole OR u.role = :physicianRole "
+                            + "OR u.healthDataConsent = true OR u.physicianVerificationStatus IS NOT NULL) "
+                            + "AND (:role IS NULL OR u.role = :role) "
+                            + "AND (:verificationStatus IS NULL OR u.physicianVerificationStatus = :verificationStatus) "
+                            + "AND (:capability IS NULL "
+                            + "     OR (:capability = 'PATIENT' AND (u.role = :patientRole OR u.healthDataConsent = true)) "
+                            + "     OR (:capability = 'PHYSICIAN' AND (u.physicianVerificationStatus = :approved "
+                            + "          OR (u.role = :physicianRole AND u.physicianVerificationStatus IS NULL)))) "
+                            + "AND (:q IS NULL OR LOWER(u.fullName) LIKE :q OR LOWER(u.email) LIKE :q)")
+    Page<User> searchMedicalUsers(
+            @Param("patientRole") UserRole patientRole,
+            @Param("physicianRole") UserRole physicianRole,
+            @Param("approved") PhysicianVerificationStatus approved,
+            @Param("role") UserRole role,
+            @Param("verificationStatus") PhysicianVerificationStatus verificationStatus,
+            @Param("capability") String capability,
+            @Param("q") String q,
+            Pageable pageable);
 
     /**
      * Incremento ATÓMICO y CONDICIONAL del contador persistente de proyectos

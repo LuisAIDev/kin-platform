@@ -22,7 +22,7 @@ export default function RegisterPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Link
-            href="/auth/register/salud/paciente"
+            href="/register/salud/paciente"
             className="p-6 rounded-xl border-2 border-neutral-200 hover:border-medical-500 hover:bg-medical-50 transition-all text-center"
           >
             <div className="w-12 h-12 rounded-xl bg-medical-100 flex items-center justify-center mx-auto mb-3">
@@ -35,7 +35,7 @@ export default function RegisterPage() {
           </Link>
 
           <Link
-            href="/auth/register/salud/medico"
+            href="/register/salud/medico"
             className="p-6 rounded-xl border-2 border-neutral-200 hover:border-medical-500 hover:bg-medical-50 transition-all text-center"
           >
             <div className="w-12 h-12 rounded-xl bg-medical-100 flex items-center justify-center mx-auto mb-3">

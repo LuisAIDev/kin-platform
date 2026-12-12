@@ -197,6 +197,10 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers("/stripe/create-checkout-session")
                         .authenticated()
+                        // Panel de administración de la vertical médica (Fase 1:
+                        // ADMIN global; Fase 2: capacidad MEDICAL_ADMIN).
+                        .requestMatchers("/medical-admin/**")
+                        .hasAnyRole("ADMIN", "MEDICAL_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/admin/**")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/admin/**")

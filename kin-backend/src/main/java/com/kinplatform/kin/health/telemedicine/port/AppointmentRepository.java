@@ -27,6 +27,9 @@ public interface AppointmentRepository {
     /** Citas pendientes de confirmación del médico (contador de notificaciones). */
     long countPendingByPhysician(UUID physicianId);
 
+    /** Citas activas de toda la plataforma (PENDIENTE/CONFIRMADA). */
+    long countActive();
+
     /** Próximas citas del paciente (PENDIENTE/CONFIRMADA con fecha >= {@code from}). */
     long countUpcomingByPatient(UUID patientId, OffsetDateTime from);
 

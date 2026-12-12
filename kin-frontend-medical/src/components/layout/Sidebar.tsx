@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authService } from "@/services/auth";
-import { hasPhysicianCapability } from "@/utils/roles";
+import { hasPhysicianCapability, isMedicalAdmin } from "@/utils/roles";
 import { useNotificationCounts } from "@/hooks/useNotificationCounts";
 import type { NotificationCounts } from "@/services/notifications";
 import NotificationBadge from "@/components/layout/NotificationBadge";
@@ -39,6 +39,13 @@ const PHYSICIAN_ITEMS: NavItem[] = [
   { label: "Configuración", href: "/dashboard/settings" },
 ];
 
+const ADMIN_ITEMS: NavItem[] = [
+  { label: "Resumen", href: "/dashboard/admin" },
+  { label: "Verificación de médicos", href: "/dashboard/admin/physicians" },
+  { label: "Usuarios registrados", href: "/dashboard/admin/users" },
+  { label: "Configuración", href: "/dashboard/settings" },
+];
+
 export function countForNavItem(href: string, counts: NotificationCounts | null): number {
   if (!counts) return 0;
   switch (href) {
@@ -70,9 +77,14 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const user = typeof window !== "undefined" ? authService.getUser() : null;
+  const asAdmin = isMedicalAdmin(user);
   const asPhysician = hasPhysicianCapability(user);
-  const items = asPhysician ? PHYSICIAN_ITEMS : PATIENT_ITEMS;
-  const homeHref = asPhysician ? "/dashboard/physician" : "/dashboard/patient";
+  const items = asAdmin ? ADMIN_ITEMS : asPhysician ? PHYSICIAN_ITEMS : PATIENT_ITEMS;
+  const homeHref = asAdmin
+    ? "/dashboard/admin"
+    : asPhysician
+      ? "/dashboard/physician"
+      : "/dashboard/patient";
   const counts = useNotificationCounts(user?.role);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -82,7 +94,7 @@ export default function Sidebar() {
   };
 
   const isActive = (href: string) =>
-    href === "/dashboard/physician" || href === "/dashboard/patient"
+    href === "/dashboard/physician" || href === "/dashboard/patient" || href === "/dashboard/admin"
       ? pathname === href
       : pathname === href || pathname.startsWith(`${href}/`);
 

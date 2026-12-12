@@ -71,7 +71,8 @@ class AdminUserServiceTest {
         var free = pendingUser(UUID.randomUUID(), UserRole.FREE, null, null);
         var patient = pendingUser(UUID.randomUUID(), UserRole.PATIENT, null, null);
         var physician = pendingUser(UUID.randomUUID(), UserRole.PHYSICIAN, null, null);
-        when(userRepository.findByPhysicianVerificationStatus(PhysicianVerificationStatus.PENDING))
+        when(userRepository.findMedicalByPhysicianVerificationStatus(
+                        PhysicianVerificationStatus.PENDING, UserRole.PATIENT, UserRole.PHYSICIAN))
                 .thenReturn(List.of(free, patient, physician));
 
         List<PendingPhysicianResponse> result = service.pendingPhysicians();

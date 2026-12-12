@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { authService } from "@/services/auth";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import ConsentCheckbox from "@/components/auth/ConsentCheckbox";
+import { registrationSuccessPath } from "@/utils/registration";
 
 const SPECIALTIES = [
   "Medicina General",
@@ -78,7 +79,7 @@ export default function PhysicianRegisterForm() {
           return;
         default:
           // NEW_REGISTRATION (o estado desconocido): se envió correo de verificación.
-          router.push(`/auth/check-email?email=${encodeURIComponent(email)}&pending=1`);
+          router.push(registrationSuccessPath(email, { pending: true }));
       }
     } finally {
       setLoading(false);

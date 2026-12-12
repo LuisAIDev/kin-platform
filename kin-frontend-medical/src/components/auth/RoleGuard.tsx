@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { authService } from "@/services/auth";
 import { storeSession, clearSession } from "@/services/session";
-import { canAccessPath, homePathForRole, isAccountUnderReview } from "@/utils/roles";
+import { canAccessPath, homePathForRole, isAccountUnderReview, isMedicalAdmin } from "@/utils/roles";
 import AccountReviewScreen from "@/components/auth/AccountReviewScreen";
 
 /**
@@ -111,7 +111,9 @@ export default function RoleGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isAccountUnderReview(user)) {
+  // El bloqueo de "cuenta en revisión" aplica a médicos legacy. Un
+  // administrador médico nunca queda bloqueado por el estado PENDING.
+  if (isAccountUnderReview(user) && !isMedicalAdmin(user)) {
     return <AccountReviewScreen />;
   }
 

@@ -10,6 +10,11 @@ export interface PhysicianContext {
   role?: string | null;
   verificationStatus?: string | null;
   physicianCapability?: boolean;
+  /**
+   * Capacidad de administración médica (Fase 2, ADR de capacidades). Mientras
+   * el backend no la exponga, el rol global ADMIN conserva el acceso.
+   */
+  medicalAdmin?: boolean;
 }
 
 /**
@@ -42,6 +47,16 @@ export function isAdminRole(role?: string | null): boolean {
   return role === "ADMIN";
 }
 
+/**
+ * Determina si el usuario puede administrar la vertical médica. Fase 1: rol
+ * global ADMIN. Fase 2: capacidad derivada `medicalAdmin` (sin cambiar el rol).
+ */
+export function isMedicalAdmin(user?: PhysicianContext | null): boolean {
+  if (!user) return false;
+  if (user.medicalAdmin === true) return true;
+  return user.role === "ADMIN";
+}
+
 export function isHealthRole(role?: string | null): boolean {
   return role === "PATIENT" || role === "PHYSICIAN";
 }
@@ -65,10 +80,13 @@ export function isAccountUnderReview(user?: PhysicianContext | null): boolean {
 
 /** Página de inicio según rol: médicos al portal, el resto a paciente. */
 export function homePathForRole(roleOrUser?: string | null | PhysicianContext, _selected?: unknown): string {
-  const role =
-    typeof roleOrUser === "string" || roleOrUser == null ? roleOrUser : roleOrUser.role;
+  const user =
+    typeof roleOrUser === "string" || roleOrUser == null
+      ? { role: roleOrUser }
+      : roleOrUser;
+  // El administrador médico aterriza en su panel, aunque también sea médico.
+  if (isMedicalAdmin(user)) return "/dashboard/admin";
   if (isPhysicianRole(roleOrUser)) return "/dashboard/physician";
-  if (role === "ADMIN") return "/dashboard/patient";
   return "/dashboard/patient";
 }
 
@@ -88,6 +106,16 @@ export function canAccessPath(
     typeof roleOrUser === "string" || roleOrUser == null ? roleOrUser : roleOrUser.role;
 
   if (!role) return false;
+
+  // Panel de administración de la vertical médica (ADMIN global en Fase 1;
+  // capacidad medicalAdmin en Fase 2).
+  if (pathname === "/dashboard/admin" || pathname.startsWith("/dashboard/admin/")) {
+    const user =
+      typeof roleOrUser === "string" || roleOrUser == null
+        ? { role: roleOrUser }
+        : roleOrUser;
+    return isMedicalAdmin(user);
+  }
 
   if (pathname.startsWith("/dashboard/physician")) {
     const user =

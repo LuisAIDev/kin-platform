@@ -7,6 +7,7 @@ import { authService } from "@/services/auth";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { ValidatedInput } from "@/components/ui/ValidatedInput";
 import { RegisterWizard } from "@/components/auth/RegisterWizard";
+import { registrationSuccessPath } from "@/utils/registration";
 
 const STEPS = [
   { id: 1, title: "Datos", description: "Nombre y email" },
@@ -81,7 +82,9 @@ export default function PatientRegisterPage() {
     });
     setLoading(false);
     if (error) { setError(error); return; }
-    router.push("/auth/verify-email");
+    // Tras crear la cuenta NO hay token: se muestra la pantalla de "revisa tu
+    // correo" (check-email), nunca la de verificación con token.
+    router.push(registrationSuccessPath(form.email));
   };
 
   return (

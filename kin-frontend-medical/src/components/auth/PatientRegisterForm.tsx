@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { authService } from "@/services/auth";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import ConsentCheckbox from "@/components/auth/ConsentCheckbox";
+import { registrationSuccessPath } from "@/utils/registration";
 
 const SEX_OPTIONS = ["FEMENINO", "MASCULINO", "OTRO"];
 
@@ -42,7 +43,7 @@ export default function PatientRegisterForm() {
         setError(result.error);
         return;
       }
-      router.push(`/auth/check-email?email=${encodeURIComponent(email)}`);
+      router.push(registrationSuccessPath(email));
     } finally {
       setLoading(false);
     }

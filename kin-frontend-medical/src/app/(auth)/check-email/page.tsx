@@ -41,28 +41,38 @@ function CheckEmailContent() {
           </svg>
         </div>
         <h1 className="text-2xl font-bold text-neutral-900 mb-2">
-          {pending ? 'Registro enviado a revisión' : '¡Cuenta creada!'}
+          {pending ? '¡Registro enviado!' : '¡Cuenta creada con éxito!'}
         </h1>
         <p className="text-neutral-600 mb-6">
-          {pending
-            ? 'Tu solicitud de registro como médico está <strong>pendiente de revisión</strong>. Un administrador verificará tu cédula profesional y te avisaremos por correo.'
-            : `Hemos enviado un correo de verificación a <strong className="text-neutral-900">${email || 'tu correo'}</strong>. Revisa tu bandeja de entrada (y carpeta de spam) y haz clic en el enlace para activar tu cuenta.`}
+          {pending ? (
+            <>
+              Hemos enviado un correo de verificación a{' '}
+              <strong className="text-neutral-900">{email || 'tu correo'}</strong>. Revisa tu
+              bandeja de entrada (y carpeta de spam) y haz clic en el enlace para activar tu
+              cuenta. Además, tu solicitud profesional quedó pendiente de revisión de cédula.
+            </>
+          ) : (
+            <>
+              Hemos enviado un correo de verificación a{' '}
+              <strong className="text-neutral-900">{email || 'tu correo'}</strong>. Revisa tu
+              bandeja de entrada (y carpeta de spam) y haz clic en el enlace para activar tu
+              cuenta.
+            </>
+          )}
         </p>
 
-        {!pending && (
-          <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-sm text-neutral-600">
-            <p>¿No llegó el correo?</p>
-            <button
-              onClick={handleResend}
-              disabled={cooldown > 0}
-              className="mt-2 text-medical-600 underline hover:text-medical-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {cooldown > 0
-                ? `Reenviar en ${cooldown}s`
-                : 'Reenviar correo de verificación'}
-            </button>
-          </div>
-        )}
+        <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-sm text-neutral-600">
+          <p>¿No llegó el correo?</p>
+          <button
+            onClick={handleResend}
+            disabled={cooldown > 0 || !email?.trim()}
+            className="mt-2 text-medical-600 underline hover:text-medical-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {cooldown > 0
+              ? `Reenviar en ${cooldown}s`
+              : 'Reenviar correo de verificación'}
+          </button>
+        </div>
 
         <Link
           href="/login"
@@ -71,12 +81,6 @@ function CheckEmailContent() {
           Ir a iniciar sesión
         </Link>
 
-        <p className="mt-4 text-center text-sm text-neutral-500">
-          ¿Ya verificaste tu correo?{" "}
-          <Link href="/verify-email" className="text-primary-600 underline hover:text-primary-700">
-            Verifica tu cuenta aquí
-          </Link>
-        </p>
       </div>
     </div>
   );

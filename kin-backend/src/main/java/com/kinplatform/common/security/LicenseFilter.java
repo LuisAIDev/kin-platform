@@ -65,6 +65,7 @@ public class LicenseFilter extends OncePerRequestFilter {
     private static final List<String> MEDICAL_PREFIXES = List.of(
         "/api/v1/health/",
         "/api/v1/medical/",
+        "/api/v1/medical-admin/",
         "/api/v1/billing/",
         "/api/v1/catalogs",
         "/api/v1/institutional/",

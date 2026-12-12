@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authService } from "@/services/auth";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { ValidatedInput } from "@/components/ui/ValidatedInput";
 import { RegisterWizard } from "@/components/auth/RegisterWizard";
+import { registrationSuccessPath } from "@/utils/registration";
 
 const STEPS = [
   { id: 1, title: "Personales", description: "Nombre, email y contraseña" },
@@ -22,8 +23,6 @@ const COUNTRY_LICENSE_PATTERNS: Record<string, { pattern: RegExp; label: string 
 
 function PhysicianRegisterContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const selectedPlan = searchParams.get('plan');
 
   const [currentStep, setCurrentStep] = useState(1);
   const [form, setForm] = useState({
@@ -119,12 +118,10 @@ function PhysicianRegisterContent() {
     setLoading(false);
     if (error) { setError(error); return; }
 
-    // Si el usuario vino con un plan seleccionado, redirigir a la página de planes destacando ese plan
-    if (selectedPlan) {
-      router.push(`/dashboard/physician/plans?highlight=${selectedPlan}`);
-    } else {
-      router.push("/auth/verify-email");
-    }
+    // La cuenta queda pendiente de dos verificaciones: email (enlace enviado)
+    // y cédula profesional (ADMIN). NO hay token en esta URL, así que se
+    // muestra la pantalla de "revisa tu correo" en lugar de la verificación.
+    router.push(registrationSuccessPath(form.email, { pending: true }));
   };
 
   return (

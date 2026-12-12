@@ -92,6 +92,13 @@ public class JpaAppointmentRepository implements AppointmentRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public long countActive() {
+        return repository.countByStatusIn(
+                java.util.List.of(AppointmentStatus.PENDIENTE, AppointmentStatus.CONFIRMADA));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public long countUpcomingByPatient(UUID patientId, OffsetDateTime from) {
         if (patientId == null || from == null) {
             return 0;

@@ -107,6 +107,14 @@ public class InMemoryTelemedicineRepositories {
             }
 
             @Override
+            public long countActive() {
+                return appointments.stream()
+                        .filter(a -> a.status() == AppointmentStatus.PENDIENTE
+                                || a.status() == AppointmentStatus.CONFIRMADA)
+                        .count();
+            }
+
+            @Override
             public long countUpcomingByPatient(UUID patientId, OffsetDateTime from) {
                 return appointments.stream()
                         .filter(a -> a.patientId().equals(patientId))

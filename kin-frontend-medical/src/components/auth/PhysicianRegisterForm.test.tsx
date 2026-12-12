@@ -47,10 +47,12 @@ describe("PhysicianRegisterForm (estado real del registro)", () => {
     registerPhysician.mockReset();
   });
 
-  it("email nuevo (NEW_REGISTRATION) navega a verify-email", async () => {
+  it("email nuevo (NEW_REGISTRATION) navega a la pantalla de revisar correo", async () => {
     await fillAndSubmit({ data: { state: "NEW_REGISTRATION" }, error: null });
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/verify-email?email=m%40kin.com&pending=1"));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/check-email?email=m%40kin.com&pending=1"),
+    );
   });
 
   it("cuenta ya verificada NO navega y muestra mensaje de iniciar sesión", async () => {
