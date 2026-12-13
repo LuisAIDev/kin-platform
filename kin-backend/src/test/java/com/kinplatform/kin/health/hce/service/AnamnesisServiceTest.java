@@ -1,6 +1,13 @@
 package com.kinplatform.kin.health.hce.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.dto.AnamnesisResponse;
 import com.kinplatform.kin.health.hce.dto.CreateAnamnesisRequest;
 import com.kinplatform.kin.health.hce.dto.UpdateAnamnesisRequest;
@@ -10,9 +17,11 @@ import com.kinplatform.kin.health.hce.entity.Encounter.EncounterStatus;
 import com.kinplatform.kin.health.hce.entity.Encounter.EncounterType;
 import com.kinplatform.kin.health.hce.repository.AnamnesisRepository;
 import com.kinplatform.kin.health.hce.repository.EncounterRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,16 +32,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AnamnesisServiceTest {
@@ -80,10 +79,7 @@ class AnamnesisServiceTest {
 
     private void setupSecurityContext(User user) {
         var auth = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN"))
-        );
+                user.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN")));
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
@@ -97,8 +93,7 @@ class AnamnesisServiceTest {
         when(anamnesisRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -113,14 +108,15 @@ class AnamnesisServiceTest {
                     .functionalImpact("Limits daily activities")
                     .build();
 
-            AnamnesisResponse response = anamnesisService.createAnamnesis(request);
+            AnamnesisResponse response = anamnesisService.saveOrUpdate(request);
 
             assertThat(response).isNotNull();
             assertThat(response.getEncounterId()).isEqualTo(encounterId);
             assertThat(response.getPatientId()).isEqualTo(patientId);
             assertThat(response.getPhysicianId()).isEqualTo(physicianId);
             assertThat(response.getSeveritySelfReported()).isEqualTo(7);
-            assertThat(response.getSystemsReview()).isEqualTo("{\"gastrointestinal\": \"pain\", \"cardiovascular\": \"normal\"}");
+            assertThat(response.getSystemsReview())
+                    .isEqualTo("{\"gastrointestinal\": \"pain\", \"cardiovascular\": \"normal\"}");
         } finally {
             clearSecurityContext();
         }
@@ -131,8 +127,7 @@ class AnamnesisServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.empty());
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -140,7 +135,7 @@ class AnamnesisServiceTest {
                     .encounterId(UUID.randomUUID())
                     .build();
 
-            assertThatThrownBy(() -> anamnesisService.createAnamnesis(request))
+            assertThatThrownBy(() -> anamnesisService.saveOrUpdate(request))
                     .isInstanceOf(EntityNotFoundException.class)
                     .hasMessageContaining("Encounter not found");
         } finally {
@@ -153,8 +148,7 @@ class AnamnesisServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -163,7 +157,7 @@ class AnamnesisServiceTest {
                     .severitySelfReported(11)
                     .build();
 
-            assertThatThrownBy(() -> anamnesisService.createAnamnesis(request))
+            assertThatThrownBy(() -> anamnesisService.saveOrUpdate(request))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("between 1 and 10");
         } finally {
@@ -176,8 +170,7 @@ class AnamnesisServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -186,7 +179,7 @@ class AnamnesisServiceTest {
                     .severitySelfReported(0)
                     .build();
 
-            assertThatThrownBy(() -> anamnesisService.createAnamnesis(request))
+            assertThatThrownBy(() -> anamnesisService.saveOrUpdate(request))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("between 1 and 10");
         } finally {
@@ -196,7 +189,8 @@ class AnamnesisServiceTest {
 
     @Test
     void getByEncounterId_returnsEmptyWhenNotFound() {
-        when(anamnesisRepository.findByEncounterId(any())).thenReturn(Optional.empty());
+        when(anamnesisRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> anamnesisService.getByEncounterId(UUID.randomUUID()))
                 .isInstanceOf(EntityNotFoundException.class)
@@ -204,12 +198,48 @@ class AnamnesisServiceTest {
     }
 
     @Test
+    void saveOrUpdate_whenExists_updatesSameRowInsteadOfCreating() {
+        UUID anamnesisId = UUID.randomUUID();
+        Anamnesis existing = Anamnesis.builder()
+                .id(anamnesisId)
+                .encounterId(encounterId)
+                .patientId(patientId)
+                .physicianId(physicianId)
+                .evolutionDescription("old")
+                .build();
+
+        when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
+        when(anamnesisRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId))
+                .thenReturn(Optional.of(existing));
+        when(anamnesisRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
+            setupSecurityContext(physician);
+
+            CreateAnamnesisRequest request = CreateAnamnesisRequest.builder()
+                    .encounterId(encounterId)
+                    .evolutionDescription("updated")
+                    .severitySelfReported(4)
+                    .build();
+
+            AnamnesisResponse response = anamnesisService.saveOrUpdate(request);
+
+            assertThat(response.getId()).isEqualTo(anamnesisId);
+            assertThat(response.getEvolutionDescription()).isEqualTo("updated");
+            assertThat(response.getSeveritySelfReported()).isEqualTo(4);
+            verify(anamnesisRepository).saveAndFlush(existing);
+        } finally {
+            clearSecurityContext();
+        }
+    }
+
+    @Test
     void updateAnamnesis_throwsWhenIdNotFound() {
         when(anamnesisRepository.findById(any())).thenReturn(Optional.empty());
 
-        UpdateAnamnesisRequest request = UpdateAnamnesisRequest.builder()
-                .severitySelfReported(5)
-                .build();
+        UpdateAnamnesisRequest request =
+                UpdateAnamnesisRequest.builder().severitySelfReported(5).build();
 
         assertThatThrownBy(() -> anamnesisService.updateAnamnesis(UUID.randomUUID(), request))
                 .isInstanceOf(EntityNotFoundException.class)
@@ -228,14 +258,12 @@ class AnamnesisServiceTest {
         when(anamnesisRepository.findById(any())).thenReturn(Optional.of(anamnesis));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
-            UpdateAnamnesisRequest request = UpdateAnamnesisRequest.builder()
-                    .severitySelfReported(15)
-                    .build();
+            UpdateAnamnesisRequest request =
+                    UpdateAnamnesisRequest.builder().severitySelfReported(15).build();
 
             assertThatThrownBy(() -> anamnesisService.updateAnamnesis(UUID.randomUUID(), request))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -245,4 +273,3 @@ class AnamnesisServiceTest {
         }
     }
 }
-

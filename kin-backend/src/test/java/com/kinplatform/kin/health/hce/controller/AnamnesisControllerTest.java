@@ -1,10 +1,18 @@
 package com.kinplatform.kin.health.hce.controller;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kinplatform.common.GlobalExceptionHandler;
 import com.kinplatform.kin.health.hce.dto.AnamnesisResponse;
 import com.kinplatform.kin.health.hce.dto.CreateAnamnesisRequest;
 import com.kinplatform.kin.health.hce.service.AnamnesisService;
-import com.kinplatform.common.GlobalExceptionHandler;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,16 +25,6 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
-
-import java.time.Instant;
-import java.util.UUID;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = AnamnesisController.class)
 @ContextConfiguration(classes = {AnamnesisController.class, AnamnesisControllerTest.TestSecurityConfig.class})
@@ -81,8 +79,7 @@ class AnamnesisControllerTest {
                 .updatedAt(Instant.now())
                 .build();
 
-        when(anamnesisService.createAnamnesis(any(CreateAnamnesisRequest.class)))
-                .thenReturn(response);
+        when(anamnesisService.saveOrUpdate(any(CreateAnamnesisRequest.class))).thenReturn(response);
 
         mockMvc.perform(put("/health/hce/encounters/{encounterId}/anamnesis", encounterId)
                         .with(csrf())
@@ -97,9 +94,8 @@ class AnamnesisControllerTest {
     @Test
     @WithMockUser(roles = "PHYSICIAN")
     void upsertAnamnesis_validationError_returns400() throws Exception {
-        CreateAnamnesisRequest request = CreateAnamnesisRequest.builder()
-                .encounterId(null)
-                .build();
+        CreateAnamnesisRequest request =
+                CreateAnamnesisRequest.builder().encounterId(null).build();
 
         mockMvc.perform(put("/health/hce/encounters/{encounterId}/anamnesis", encounterId)
                         .with(csrf())
@@ -191,8 +187,7 @@ class AnamnesisControllerTest {
                 .updatedAt(Instant.now())
                 .build();
 
-        when(anamnesisService.createAnamnesis(any(CreateAnamnesisRequest.class)))
-                .thenReturn(response);
+        when(anamnesisService.saveOrUpdate(any(CreateAnamnesisRequest.class))).thenReturn(response);
 
         mockMvc.perform(put("/health/hce/encounters/{encounterId}/anamnesis", encounterId)
                         .with(csrf())

@@ -8,8 +8,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Data
@@ -17,12 +17,14 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "anamnesis",
-       indexes = {
-           @Index(name = "idx_anamnesis_encounter_id", columnList = "encounter_id"),
-           @Index(name = "idx_anamnesis_patient_id", columnList = "patient_id"),
-           @Index(name = "idx_anamnesis_physician_id", columnList = "physician_id")
-       })
+@Table(
+        name = "anamnesis",
+        uniqueConstraints = @UniqueConstraint(name = "uq_anamnesis_encounter_id", columnNames = "encounter_id"),
+        indexes = {
+            @Index(name = "idx_anamnesis_encounter_id", columnList = "encounter_id"),
+            @Index(name = "idx_anamnesis_patient_id", columnList = "patient_id"),
+            @Index(name = "idx_anamnesis_physician_id", columnList = "physician_id")
+        })
 public class Anamnesis {
 
     @Id

@@ -27,38 +27,33 @@ public class AnamnesisService {
     private final EncounterRepository encounterRepository;
     private final UserRepository userRepository;
 
+    /**
+     * UPSERT de la anamnesis del encuentro: hay exactamente una por
+     * {@code encounter_id} (UNIQUE en V89). Si ya existe se actualiza la misma
+     * fila; si no, se crea. Así el autosave/doble clic del frontend no genera
+     * duplicados ni {@code NonUniqueResultException}.
+     */
     @Transactional
-    public AnamnesisResponse createAnamnesis(CreateAnamnesisRequest request) {
+    public AnamnesisResponse saveOrUpdate(CreateAnamnesisRequest request) {
         Encounter encounter = encounterRepository
                 .findById(request.getEncounterId())
                 .orElseThrow(() -> new EntityNotFoundException("Encounter not found"));
 
         checkAccess(encounter);
-
-        if (request.getSeveritySelfReported() != null) {
-            if (request.getSeveritySelfReported() < 1 || request.getSeveritySelfReported() > 10) {
-                throw new IllegalArgumentException("Severity self-reported must be between 1 and 10");
-            }
-        }
+        validateSeverity(request.getSeveritySelfReported());
 
         User currentUser = AuthenticatedUsers.require(
                 userRepository, SecurityContextHolder.getContext().getAuthentication());
 
-        Anamnesis anamnesis = Anamnesis.builder()
-                .encounterId(encounter.getId())
-                .patientId(encounter.getPatientId())
-                .physicianId(currentUser.getId())
-                .onsetDatetime(request.getOnsetDatetime())
-                .evolutionDescription(request.getEvolutionDescription())
-                .aggravatingFactors(request.getAggravatingFactors())
-                .alleviatingFactors(request.getAlleviatingFactors())
-                .associatedSymptoms(request.getAssociatedSymptoms())
-                .severitySelfReported(request.getSeveritySelfReported())
-                .systemsReview(request.getSystemsReview() != null ? request.getSystemsReview() : "{}")
-                .previousEpisodes(request.getPreviousEpisodes() != null ? request.getPreviousEpisodes() : 0)
-                .previousTreatments(request.getPreviousTreatments())
-                .functionalImpact(request.getFunctionalImpact())
-                .build();
+        Anamnesis anamnesis = anamnesisRepository
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounter.getId())
+                .orElseGet(() -> Anamnesis.builder()
+                        .encounterId(encounter.getId())
+                        .patientId(encounter.getPatientId())
+                        .physicianId(currentUser.getId())
+                        .build());
+
+        applyRequest(anamnesis, request);
 
         Anamnesis saved = anamnesisRepository.saveAndFlush(anamnesis);
         return toResponse(saved);
@@ -67,10 +62,50 @@ public class AnamnesisService {
     @Transactional(readOnly = true)
     public AnamnesisResponse getByEncounterId(UUID encounterId) {
         Anamnesis anamnesis = anamnesisRepository
-                .findByEncounterId(encounterId)
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId)
                 .orElseThrow(() -> new EntityNotFoundException("Anamnesis not found for encounter"));
         checkAccessByAnamnesis(anamnesis);
         return toResponse(anamnesis);
+    }
+
+    private static void validateSeverity(Integer severity) {
+        if (severity != null && (severity < 1 || severity > 10)) {
+            throw new IllegalArgumentException("Severity self-reported must be between 1 and 10");
+        }
+    }
+
+    /** Copia solo los campos provistos (partial update) del request a la entidad. */
+    private static void applyRequest(Anamnesis anamnesis, CreateAnamnesisRequest request) {
+        if (request.getOnsetDatetime() != null) {
+            anamnesis.setOnsetDatetime(request.getOnsetDatetime());
+        }
+        if (request.getEvolutionDescription() != null) {
+            anamnesis.setEvolutionDescription(request.getEvolutionDescription());
+        }
+        if (request.getAggravatingFactors() != null) {
+            anamnesis.setAggravatingFactors(request.getAggravatingFactors());
+        }
+        if (request.getAlleviatingFactors() != null) {
+            anamnesis.setAlleviatingFactors(request.getAlleviatingFactors());
+        }
+        if (request.getAssociatedSymptoms() != null) {
+            anamnesis.setAssociatedSymptoms(request.getAssociatedSymptoms());
+        }
+        if (request.getSeveritySelfReported() != null) {
+            anamnesis.setSeveritySelfReported(request.getSeveritySelfReported());
+        }
+        if (request.getSystemsReview() != null) {
+            anamnesis.setSystemsReview(request.getSystemsReview());
+        }
+        if (request.getPreviousEpisodes() != null) {
+            anamnesis.setPreviousEpisodes(request.getPreviousEpisodes());
+        }
+        if (request.getPreviousTreatments() != null) {
+            anamnesis.setPreviousTreatments(request.getPreviousTreatments());
+        }
+        if (request.getFunctionalImpact() != null) {
+            anamnesis.setFunctionalImpact(request.getFunctionalImpact());
+        }
     }
 
     @Transactional
