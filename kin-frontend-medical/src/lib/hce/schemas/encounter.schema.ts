@@ -46,9 +46,12 @@ export const patientIdentificationSchema = z.object({
   emergencyContactName: z.string().max(100).optional(),
   emergencyContactPhone: z.string().max(20).optional(),
   emergencyContactRelation: z.string().max(50).optional(),
-  guardianDocumentType: z.enum(['CC', 'TI', 'CE', 'PP', 'RC']).optional(),
-  guardianDocumentNumber: z.string().max(20).optional(),
-  guardianName: z.string().max(100).optional(),
+  // Acudiente: opcional en todos los casos. El formulario envía '' al limpiar,
+  // por eso aceptamos explícitamente el literal vacío; el componente normaliza
+  // '' a undefined antes de enviar (el backend no acepta un enum vacío).
+  guardianDocumentType: z.enum(['CC', 'TI', 'CE', 'PP', 'RC']).or(z.literal('')).optional(),
+  guardianDocumentNumber: z.string().max(20).or(z.literal('')).optional(),
+  guardianName: z.string().max(100).or(z.literal('')).optional(),
 });
 
 export type PatientIdentificationFormData = z.infer<typeof patientIdentificationSchema>;

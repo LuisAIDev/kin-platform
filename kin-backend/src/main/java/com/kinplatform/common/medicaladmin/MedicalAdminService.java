@@ -29,13 +29,12 @@ public class MedicalAdminService {
     /** Tarjetas de resumen del dashboard. */
     public MedicalMetricsResponse summary() {
         long totalPatients = userRepository.countMedicalPatients(UserRole.PATIENT);
-        long totalPhysicians = userRepository.countMedicalPhysicians(
-                PhysicianVerificationStatus.APPROVED, UserRole.PHYSICIAN);
+        long totalPhysicians =
+                userRepository.countMedicalPhysicians(PhysicianVerificationStatus.APPROVED, UserRole.PHYSICIAN);
         long activeAppointments = appointmentRepository.countActive();
-        long pendingVerifications = userRepository.countByPhysicianVerificationStatus(
-                PhysicianVerificationStatus.PENDING);
-        return new MedicalMetricsResponse(
-                totalPatients, totalPhysicians, activeAppointments, pendingVerifications);
+        long pendingVerifications =
+                userRepository.countByPhysicianVerificationStatus(PhysicianVerificationStatus.PENDING);
+        return new MedicalMetricsResponse(totalPatients, totalPhysicians, activeAppointments, pendingVerifications);
     }
 
     /**
@@ -71,7 +70,7 @@ public class MedicalAdminService {
             return null;
         }
         String value = capability.trim().toUpperCase(Locale.ROOT);
-        if (!value.equals("PATIENT") && !value.equals("PHYSICIAN")) {
+        if (!"PATIENT".equals(value) && !"PHYSICIAN".equals(value)) {
             throw new IllegalArgumentException("Capacidad inválida: usa PATIENT o PHYSICIAN");
         }
         return value;

@@ -26,13 +26,29 @@ public class CreatePatientIdentificationRequest {
     @Size(max = 20, message = "Document number cannot exceed 20 characters")
     private String documentNumber;
 
+    // Datos personales que el wizard HCE envía (antes se ignoraban en silencio).
+    @Size(max = 100, message = "First name cannot exceed 100 characters")
+    private String firstName;
+
+    @Size(max = 100, message = "Last name cannot exceed 100 characters")
+    private String lastName;
+
+    private LocalDate birthDate;
+
     private LocalDate documentExpeditionDate;
     private String documentExpeditionPlace;
 
     private String rhFactor;
     private String epsCode;
     private String epsName;
+    // Alias usados por el wizard del frontend (PatientIdentificationFormData).
+    private String eps;
     private String regimen;
+    private String regime;
+    private String phone;
+    private String email;
+    private String city;
+    private String emergencyContactRelation;
 
     private String guardianName;
     private String guardianDocumentType;

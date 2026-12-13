@@ -115,6 +115,25 @@ describe('HCE Schemas', () => {
       const result = patientIdentificationSchema.safeParse(validIdentification);
       expect(result.success).toBe(true);
     });
+
+    it('should accept empty guardian fields (adult patient)', () => {
+      const validIdentification = {
+        patientId: '123e4567-e89b-12d3-a456-426614174000',
+        documentType: 'CC',
+        documentNumber: '1234567890',
+        firstName: 'Juan',
+        lastName: 'Pérez',
+        birthDate: '1980-01-15',
+        guardianDocumentType: '',
+        guardianDocumentNumber: '',
+        guardianName: '',
+      };
+      const result = patientIdentificationSchema.safeParse(validIdentification);
+      expect(result.success).toBe(true);
+      expect(result.data?.guardianDocumentType).toBe('');
+      expect(result.data?.guardianDocumentNumber).toBe('');
+      expect(result.data?.guardianName).toBe('');
+    });
   });
 
   describe('diagnosisSchema', () => {

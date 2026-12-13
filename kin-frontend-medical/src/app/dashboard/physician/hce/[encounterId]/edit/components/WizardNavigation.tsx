@@ -58,10 +58,13 @@ export const WizardNavigation: FC<WizardNavigationProps> = ({
         </span>
 
         {!isLastStep ? (
+          // "Siguiente" es navegación del wizard, no un submit: no debe depender
+          // de `completedSteps` (que solo se llena al guardar cada paso). Antes
+          // quedaba deshabilitado aunque el formulario fuera válido.
           <button
             type="button"
             onClick={onNext}
-            disabled={!canProceed || isSubmitting}
+            disabled={isSubmitting}
             className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             aria-label="Paso siguiente"
           >

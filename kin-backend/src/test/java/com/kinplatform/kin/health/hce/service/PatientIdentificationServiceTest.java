@@ -1,15 +1,20 @@
 package com.kinplatform.kin.health.hce.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.dto.CreatePatientIdentificationRequest;
 import com.kinplatform.kin.health.hce.dto.PatientIdentificationResponse;
 import com.kinplatform.kin.health.hce.entity.PatientIdentification;
 import com.kinplatform.kin.health.hce.entity.PatientIdentification.DocumentType;
-import com.kinplatform.kin.health.hce.entity.PatientIdentification.Regimen;
 import com.kinplatform.kin.health.hce.mapper.PatientIdentificationMapper;
 import com.kinplatform.kin.health.hce.repository.PatientIdentificationRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import jakarta.persistence.EntityNotFoundException;
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,16 +22,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PatientIdentificationServiceTest {
@@ -53,7 +48,7 @@ class PatientIdentificationServiceTest {
     @Test
     void upsertIdentification_createsWhenNotExists() {
         when(userRepository.existsById(any())).thenReturn(true);
-        when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreatePatientIdentificationRequest request = CreatePatientIdentificationRequest.builder()
                 .userId(UUID.randomUUID())
@@ -71,10 +66,44 @@ class PatientIdentificationServiceTest {
     }
 
     @Test
+    void upsertIdentification_persistsPersonalDataFromWizard() {
+        when(userRepository.existsById(any())).thenReturn(true);
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CreatePatientIdentificationRequest request = CreatePatientIdentificationRequest.builder()
+                .userId(userId)
+                .documentType("CC")
+                .documentNumber("12345678")
+                .firstName("Juan")
+                .lastName("Pérez")
+                .birthDate(LocalDate.of(1980, 1, 15))
+                .rhFactor("O_POS")
+                .eps("Sanitas")
+                .regime("SUBSIDIADO")
+                .phone("3001234567")
+                .email("juan@test.com")
+                .city("Bogotá")
+                .emergencyContactRelation("Madre")
+                .build();
+
+        PatientIdentificationResponse response = service.upsertIdentification(userId, request);
+
+        assertThat(response.getFirstName()).isEqualTo("Juan");
+        assertThat(response.getLastName()).isEqualTo("Pérez");
+        assertThat(response.getBirthDate()).isEqualTo("1980-01-15");
+        assertThat(response.getEps()).isEqualTo("Sanitas");
+        assertThat(response.getRegime()).isEqualTo("SUBSIDIADO");
+        assertThat(response.getPhone()).isEqualTo("3001234567");
+        assertThat(response.getEmail()).isEqualTo("juan@test.com");
+        assertThat(response.getCity()).isEqualTo("Bogotá");
+        assertThat(response.getEmergencyContactRelation()).isEqualTo("Madre");
+        assertThat(response.getPatientId()).isEqualTo(userId);
+    }
+
+    @Test
     void upsertIdentification_updatesWhenExists() {
         when(userRepository.existsById(any())).thenReturn(true);
-        when(repository.existsByDocumentTypeAndDocumentNumber(any(), any())).thenReturn(true);
-        when(repository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         CreatePatientIdentificationRequest request = CreatePatientIdentificationRequest.builder()
                 .userId(userId)
@@ -85,11 +114,10 @@ class PatientIdentificationServiceTest {
                 .regimen("CONTRIBUTIVO")
                 .build();
 
-        when(repository.findByUserId(userId)).thenReturn(java.util.Optional.of(
-                PatientIdentification.builder()
+        when(repository.findByUserId(userId))
+                .thenReturn(java.util.Optional.of(PatientIdentification.builder()
                         .documentNumber("11111111")
-                        .build()
-        ));
+                        .build()));
 
         PatientIdentificationResponse response = service.upsertIdentification(userId, request);
 
@@ -115,9 +143,12 @@ class PatientIdentificationServiceTest {
     @Test
     void upsertIdentification_throwsWhenDocumentExistsForOtherUser() {
         when(userRepository.existsById(any())).thenReturn(true);
-        when(repository.existsByDocumentTypeAndDocumentNumber(any(), any())).thenReturn(true);
-        // El usuario actual NO tiene registro previo (Optional.empty)
-        when(repository.findByUserId(any())).thenReturn(java.util.Optional.empty());
+        // El documento ya pertenece a otro usuario.
+        when(repository.findByDocumentTypeAndDocumentNumber(any(), any()))
+                .thenReturn(java.util.Optional.of(PatientIdentification.builder()
+                        .userId(UUID.randomUUID())
+                        .documentNumber("11111111")
+                        .build()));
 
         CreatePatientIdentificationRequest request = CreatePatientIdentificationRequest.builder()
                 .userId(UUID.randomUUID())
@@ -131,9 +162,36 @@ class PatientIdentificationServiceTest {
     }
 
     @Test
+    void upsertIdentification_allowsResavingSameDocumentForSameUser() {
+        UUID ownerId = UUID.randomUUID();
+        when(userRepository.existsById(any())).thenReturn(true);
+        when(repository.findByDocumentTypeAndDocumentNumber(any(), any()))
+                .thenReturn(java.util.Optional.of(PatientIdentification.builder()
+                        .userId(ownerId)
+                        .documentNumber("22222222")
+                        .build()));
+        when(repository.findByUserId(ownerId))
+                .thenReturn(java.util.Optional.of(PatientIdentification.builder()
+                        .userId(ownerId)
+                        .documentNumber("22222222")
+                        .build()));
+        when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        CreatePatientIdentificationRequest request = CreatePatientIdentificationRequest.builder()
+                .userId(ownerId)
+                .documentType("CC")
+                .documentNumber("22222222")
+                .build();
+
+        PatientIdentificationResponse response = service.upsertIdentification(ownerId, request);
+
+        assertThat(response.getDocumentNumber()).isEqualTo("22222222");
+    }
+
+    @Test
     void getByUserIdOptional_whenExists_returnsOptionalWithValue() {
-        when(repository.findByUserId(userId)).thenReturn(Optional.of(
-                PatientIdentification.builder()
+        when(repository.findByUserId(userId))
+                .thenReturn(Optional.of(PatientIdentification.builder()
                         .documentType(DocumentType.CC)
                         .documentNumber("12345678")
                         .build()));

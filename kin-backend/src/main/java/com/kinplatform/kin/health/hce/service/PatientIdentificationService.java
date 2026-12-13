@@ -30,69 +30,135 @@ public class PatientIdentificationService {
             throw new EntityNotFoundException("User not found");
         }
 
-        // Validar que el documento no exista para OTRO usuario (único por document_type + document_number global)
-        if (repository.existsByDocumentTypeAndDocumentNumber(
-                DocumentType.valueOf(request.getDocumentType()), request.getDocumentNumber())) {
-            // Verificar si ya existe para este usuario
-            Optional<com.kinplatform.kin.health.hce.entity.PatientIdentification> existing =
-                    repository.findByUserId(request.getUserId());
-            if (existing.isPresent()) {
-                // Si ya existe para este usuario, permitimos actualizar (incluso cambiar el número de documento)
-                // No lanzamos excepción, permitimos la actualización
-            } else {
-                // El documento existe para OTRO usuario
-                throw new IllegalStateException("Document number already registered for another user");
-            }
+        com.kinplatform.kin.health.hce.entity.PatientIdentification.DocumentType documentType =
+                toDocumentType(request.getDocumentType());
+        String documentNumber = blankToNull(request.getDocumentNumber());
+
+        // El documento es único global: solo se rechaza si pertenece a OTRO usuario.
+        // Si pertenece al mismo usuario es una actualización (UPSERT), no un error.
+        if (documentType != null && documentNumber != null) {
+            repository
+                    .findByDocumentTypeAndDocumentNumber(documentType, documentNumber)
+                    .filter(owner -> !owner.getUserId().equals(request.getUserId()))
+                    .ifPresent(owner -> {
+                        throw new IllegalStateException("Document number already registered for another user");
+                    });
         }
 
-        com.kinplatform.kin.health.hce.entity.PatientIdentification entity =
-                com.kinplatform.kin.health.hce.entity.PatientIdentification.builder()
-                        .userId(request.getUserId())
-                        .documentType(
-                                request.getDocumentType() != null
-                                        ? DocumentType.valueOf(request.getDocumentType())
-                                        : null)
-                        .documentNumber(request.getDocumentNumber())
-                        .documentExpeditionDate(request.getDocumentExpeditionDate())
-                        .documentExpeditionPlace(request.getDocumentExpeditionPlace())
-                        .rhFactor(
-                                request.getRhFactor() != null
-                                        ? com.kinplatform.kin.health.hce.entity.PatientIdentification.RhFactor.valueOf(
-                                                request.getRhFactor())
-                                        : null)
-                        .epsCode(request.getEpsCode())
-                        .epsName(request.getEpsName())
-                        .regimen(request.getRegimen() != null ? Regimen.valueOf(request.getRegimen()) : null)
-                        .guardianName(request.getGuardianName())
-                        .guardianDocumentType(
-                                request.getGuardianDocumentType() != null
-                                        ? com.kinplatform.kin.health.hce.entity.PatientIdentification.DocumentType
-                                                .valueOf(request.getGuardianDocumentType())
-                                        : null)
-                        .guardianDocumentNumber(request.getGuardianDocumentNumber())
-                        .guardianPhone(request.getGuardianPhone())
-                        .guardianRelationship(request.getGuardianRelationship())
-                        .emergencyContactName(request.getEmergencyContactName())
-                        .emergencyContactPhone(request.getEmergencyContactPhone())
-                        .emergencyContactRelationship(request.getEmergencyContactRelationship())
-                        .address(request.getAddress())
-                        .cityCode(request.getCityCode())
-                        .departmentCode(request.getDepartmentCode())
-                        .zone(
-                                request.getZone() != null
-                                        ? com.kinplatform.kin.health.hce.entity.PatientIdentification.Zone.valueOf(
-                                                request.getZone())
-                                        : null)
-                        .stratum(request.getStratum())
-                        .emailInstitutional(request.getEmailInstitutional())
-                        .phoneSecondary(request.getPhoneSecondary())
-                        .ethnicity(request.getEthnicity())
-                        .displacementVictim(request.getDisplacementVictim())
-                        .disabilityCertificate(request.getDisabilityCertificate())
-                        .build();
+        // UPSERT real: reutilizar la fila existente del usuario para no violar
+        // UNIQUE (user_id, document_number).
+        com.kinplatform.kin.health.hce.entity.PatientIdentification entity = repository
+                .findByUserId(request.getUserId())
+                .orElseGet(com.kinplatform.kin.health.hce.entity.PatientIdentification::new);
 
-        com.kinplatform.kin.health.hce.entity.PatientIdentification saved = repository.saveAndFlush(entity);
+        entity.setUserId(request.getUserId());
+        applyRequest(entity, request);
+
+        com.kinplatform.kin.health.hce.entity.PatientIdentification saved = repository.save(entity);
         return mapper.toResponse(saved);
+    }
+
+    /**
+     * Copia a la entidad solo los campos provistos en el request. Así un update
+     * parcial (p. ej. el wizard que no envía todos los campos) no borra datos
+     * existentes. Los campos del wizard que llegan como '' se normalizan a NULL
+     * para permitir limpiar un valor de forma explícita.
+     */
+    private static void applyRequest(
+            com.kinplatform.kin.health.hce.entity.PatientIdentification entity,
+            CreatePatientIdentificationRequest request) {
+        if (request.getDocumentType() != null) {
+            entity.setDocumentType(toDocumentType(request.getDocumentType()));
+        }
+        if (request.getDocumentNumber() != null) {
+            entity.setDocumentNumber(blankToNull(request.getDocumentNumber()));
+        }
+        if (request.getFirstName() != null) {
+            entity.setFirstName(blankToNull(request.getFirstName()));
+        }
+        if (request.getLastName() != null) {
+            entity.setLastName(blankToNull(request.getLastName()));
+        }
+        if (request.getBirthDate() != null) {
+            entity.setBirthDate(request.getBirthDate());
+        }
+        if (request.getDocumentExpeditionDate() != null) {
+            entity.setDocumentExpeditionDate(request.getDocumentExpeditionDate());
+        }
+        if (request.getDocumentExpeditionPlace() != null) {
+            entity.setDocumentExpeditionPlace(blankToNull(request.getDocumentExpeditionPlace()));
+        }
+        if (request.getRhFactor() != null) {
+            entity.setRhFactor(toRhFactor(request.getRhFactor()));
+        }
+        if (request.getEpsCode() != null) {
+            entity.setEpsCode(blankToNull(request.getEpsCode()));
+        }
+        if (request.getEps() != null || request.getEpsName() != null) {
+            entity.setEpsName(firstNonBlank(request.getEps(), request.getEpsName()));
+        }
+        if (request.getRegime() != null || request.getRegimen() != null) {
+            entity.setRegimen(toRegimen(firstNonBlank(request.getRegime(), request.getRegimen())));
+        }
+        if (request.getGuardianName() != null) {
+            entity.setGuardianName(blankToNull(request.getGuardianName()));
+        }
+        if (request.getGuardianDocumentType() != null) {
+            entity.setGuardianDocumentType(toDocumentType(request.getGuardianDocumentType()));
+        }
+        if (request.getGuardianDocumentNumber() != null) {
+            entity.setGuardianDocumentNumber(blankToNull(request.getGuardianDocumentNumber()));
+        }
+        if (request.getGuardianPhone() != null) {
+            entity.setGuardianPhone(blankToNull(request.getGuardianPhone()));
+        }
+        if (request.getGuardianRelationship() != null) {
+            entity.setGuardianRelationship(blankToNull(request.getGuardianRelationship()));
+        }
+        if (request.getEmergencyContactName() != null) {
+            entity.setEmergencyContactName(blankToNull(request.getEmergencyContactName()));
+        }
+        if (request.getEmergencyContactPhone() != null) {
+            entity.setEmergencyContactPhone(blankToNull(request.getEmergencyContactPhone()));
+        }
+        if (request.getEmergencyContactRelation() != null || request.getEmergencyContactRelationship() != null) {
+            entity.setEmergencyContactRelationship(
+                    firstNonBlank(request.getEmergencyContactRelation(), request.getEmergencyContactRelationship()));
+        }
+        if (request.getAddress() != null) {
+            entity.setAddress(blankToNull(request.getAddress()));
+        }
+        if (request.getCity() != null || request.getCityCode() != null) {
+            entity.setCityCode(firstNonBlank(request.getCity(), request.getCityCode()));
+        }
+        if (request.getDepartmentCode() != null) {
+            entity.setDepartmentCode(blankToNull(request.getDepartmentCode()));
+        }
+        if (request.getZone() != null) {
+            String zone = blankToNull(request.getZone());
+            entity.setZone(
+                    zone != null
+                            ? com.kinplatform.kin.health.hce.entity.PatientIdentification.Zone.valueOf(zone)
+                            : null);
+        }
+        if (request.getStratum() != null) {
+            entity.setStratum(request.getStratum());
+        }
+        if (request.getEmail() != null || request.getEmailInstitutional() != null) {
+            entity.setEmailInstitutional(firstNonBlank(request.getEmail(), request.getEmailInstitutional()));
+        }
+        if (request.getPhone() != null || request.getPhoneSecondary() != null) {
+            entity.setPhoneSecondary(firstNonBlank(request.getPhone(), request.getPhoneSecondary()));
+        }
+        if (request.getEthnicity() != null) {
+            entity.setEthnicity(blankToNull(request.getEthnicity()));
+        }
+        if (request.getDisplacementVictim() != null) {
+            entity.setDisplacementVictim(request.getDisplacementVictim());
+        }
+        if (request.getDisabilityCertificate() != null) {
+            entity.setDisabilityCertificate(blankToNull(request.getDisabilityCertificate()));
+        }
     }
 
     /**
@@ -132,5 +198,30 @@ public class PatientIdentificationService {
         return repository.findByRegimen(regimen).stream()
                 .map(mapper::toResponse)
                 .toList();
+    }
+
+    /** El formulario envía '' para campos opcionales; en BD preferimos NULL. */
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
+    private static String firstNonBlank(String primary, String fallback) {
+        String value = blankToNull(primary);
+        return value != null ? value : blankToNull(fallback);
+    }
+
+    private static DocumentType toDocumentType(String value) {
+        String v = blankToNull(value);
+        return v != null ? DocumentType.valueOf(v) : null;
+    }
+
+    private static com.kinplatform.kin.health.hce.entity.PatientIdentification.RhFactor toRhFactor(String value) {
+        String v = blankToNull(value);
+        return v != null ? com.kinplatform.kin.health.hce.entity.PatientIdentification.RhFactor.valueOf(v) : null;
+    }
+
+    private static Regimen toRegimen(String value) {
+        String v = blankToNull(value);
+        return v != null ? Regimen.valueOf(v) : null;
     }
 }

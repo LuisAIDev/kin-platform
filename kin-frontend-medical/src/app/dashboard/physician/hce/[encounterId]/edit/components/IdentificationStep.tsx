@@ -36,7 +36,15 @@ export const IdentificationStep: FC<IdentificationStepProps> = ({
 
   const onSubmit = async (data: PatientIdentificationFormData) => {
     try {
-      await updateMutation.mutateAsync(data);
+      // El acudiente es opcional: '' significa "sin acudiente". Lo omitimos para
+      // que el backend no intente resolver un enum vacío (DocumentType.valueOf('')).
+      const payload: PatientIdentificationFormData = {
+        ...data,
+        guardianDocumentType: data.guardianDocumentType || undefined,
+        guardianDocumentNumber: data.guardianDocumentNumber || undefined,
+        guardianName: data.guardianName || undefined,
+      };
+      await updateMutation.mutateAsync(payload);
       onSave();
     } catch (err) {
       console.error('Error updating identification:', err);

@@ -1,8 +1,8 @@
 package com.kinplatform.kin.health.hce.entity;
 
 import jakarta.persistence.*;
-import java.time.LocalDate;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,11 +16,12 @@ import org.hibernate.annotations.UpdateTimestamp;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "patient_identification",
-       indexes = {
-           @Index(name = "idx_patient_identification_user_id", columnList = "user_id"),
-           @Index(name = "idx_patient_identification_document", columnList = "document_type, document_number")
-       })
+@Table(
+        name = "patient_identification",
+        indexes = {
+            @Index(name = "idx_patient_identification_user_id", columnList = "user_id"),
+            @Index(name = "idx_patient_identification_document", columnList = "document_type, document_number")
+        })
 public class PatientIdentification {
 
     @Id
@@ -37,6 +38,15 @@ public class PatientIdentification {
 
     @Column(name = "document_number", nullable = false, length = 20)
     private String documentNumber;
+
+    @Column(name = "first_name", length = 100)
+    private String firstName;
+
+    @Column(name = "last_name", length = 100)
+    private String lastName;
+
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
 
     @Column(name = "document_expedition_date")
     private LocalDate documentExpeditionDate;
@@ -124,18 +134,33 @@ public class PatientIdentification {
     private Instant updatedAt;
 
     public enum DocumentType {
-        CC, TI, CE, PP, RC
+        CC,
+        TI,
+        CE,
+        PP,
+        RC
     }
 
     public enum RhFactor {
-        A_POS, A_NEG, B_POS, B_NEG, AB_POS, AB_NEG, O_POS, O_NEG
+        A_POS,
+        A_NEG,
+        B_POS,
+        B_NEG,
+        AB_POS,
+        AB_NEG,
+        O_POS,
+        O_NEG
     }
 
     public enum Regimen {
-        CONTRIBUTIVO, SUBSIDIADO, ESPECIAL, EXCEPCION
+        CONTRIBUTIVO,
+        SUBSIDIADO,
+        ESPECIAL,
+        EXCEPCION
     }
 
     public enum Zone {
-        URBANO, RURAL
+        URBANO,
+        RURAL
     }
 }

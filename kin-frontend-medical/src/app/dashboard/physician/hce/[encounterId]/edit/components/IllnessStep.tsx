@@ -5,7 +5,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, useEffect, useCallback } from 'react';
 import { ChevronDown, ChevronUp, AlertCircle, Save, Clock, Gauge } from 'lucide-react';
 import type { FC } from 'react';
-import { illnessStepSchema, type IllnessStepFormData, validateOnsetDatetime } from '@/lib/hce/schemas/illnessStep.schema';
+import {
+  illnessStepSchema,
+  type IllnessStepFormData,
+  validateOnsetDatetime,
+  toIsoDatetime,
+  toLocalDatetimeInput,
+} from '@/lib/hce/schemas/illnessStep.schema';
 import { useAnamnesis, useUpdateAnamnesis } from '@/lib/hce/hooks/useAnamnesis';
 
 const SYSTEMS = [
@@ -153,6 +159,18 @@ interface IllnessStepProps {
   className?: string;
 }
 
+// Normaliza el payload del formulario al contrato del backend:
+// - onsetDatetime -> ISO 8601 con zona (Instant)
+// - previousEpisodes NaN (input vacío) -> undefined
+const buildAnamnesisPayload = (data: IllnessStepFormData) => ({
+  ...data,
+  onsetDatetime: toIsoDatetime(data.onsetDatetime),
+  previousEpisodes:
+    typeof data.previousEpisodes === 'number' && Number.isNaN(data.previousEpisodes)
+      ? undefined
+      : data.previousEpisodes,
+});
+
 export const IllnessStep: FC<IllnessStepProps> = ({
   encounterId,
   onSave,
@@ -169,7 +187,7 @@ export const IllnessStep: FC<IllnessStepProps> = ({
     resolver: zodResolver(illnessStepSchema) as any,
     defaultValues: {
       encounterId,
-      onsetDatetime: new Date().toISOString().slice(0, 16),
+      onsetDatetime: toLocalDatetimeInput(),
       severitySelfReported: 5,
     },
     mode: 'onChange',
@@ -179,7 +197,7 @@ export const IllnessStep: FC<IllnessStepProps> = ({
 
   const onSubmit = async (data: IllnessStepFormData) => {
     try {
-      await updateMutation.mutateAsync(data as any);
+      await updateMutation.mutateAsync(buildAnamnesisPayload(data) as any);
       setLastSaved(new Date());
       onSave();
     } catch (err) {
@@ -190,7 +208,7 @@ export const IllnessStep: FC<IllnessStepProps> = ({
   const handleAutoSave = useCallback((data: IllnessStepFormData) => {
     if (saveTimer) clearTimeout(saveTimer);
     setSaveTimer(setTimeout(() => {
-      updateMutation.mutate(data as any);
+      updateMutation.mutate(buildAnamnesisPayload(data) as any);
       setLastSaved(new Date());
     }, 30000));
   }, [updateMutation]);
@@ -206,7 +224,7 @@ export const IllnessStep: FC<IllnessStepProps> = ({
     if (anamnesis) {
       const initialData = {
         encounterId: anamnesis.encounterId,
-        onsetDatetime: anamnesis.onsetDatetime?.slice(0, 16) || new Date().toISOString().slice(0, 16),
+        onsetDatetime: toLocalDatetimeInput(anamnesis.onsetDatetime),
         evolutionDescription: anamnesis.evolutionDescription || '',
         aggravatingFactors: anamnesis.aggravatingFactors || '',
         alleviatingFactors: anamnesis.alleviatingFactors || '',
@@ -259,7 +277,7 @@ export const IllnessStep: FC<IllnessStepProps> = ({
             <input
               {...form.register('onsetDatetime')}
               type="datetime-local"
-              max={new Date().toISOString().slice(0, 16)}
+              max={toLocalDatetimeInput()}
               className={`w-full px-4 py-3 rounded-lg border focus:outline-none focus:ring-2 focus:ring-medical-500 transition-colors ${
                 onsetValidation.valid === false ? 'border-red-500 focus:ring-red-500' : 'border-neutral-300 focus:ring-medical-500'
               }`}
