@@ -9,8 +9,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Data
@@ -18,12 +18,14 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "physical_exam",
-       indexes = {
-           @Index(name = "idx_physical_exam_encounter_id", columnList = "encounter_id"),
-           @Index(name = "idx_physical_exam_patient_id", columnList = "patient_id"),
-           @Index(name = "idx_physical_exam_recorded_at", columnList = "recorded_at")
-       })
+@Table(
+        name = "physical_exam",
+        uniqueConstraints = @UniqueConstraint(name = "uq_physical_exam_encounter_id", columnNames = "encounter_id"),
+        indexes = {
+            @Index(name = "idx_physical_exam_encounter_id", columnList = "encounter_id"),
+            @Index(name = "idx_physical_exam_patient_id", columnList = "patient_id"),
+            @Index(name = "idx_physical_exam_recorded_at", columnList = "recorded_at")
+        })
 public class PhysicalExam {
 
     @Id
@@ -129,6 +131,10 @@ public class PhysicalExam {
     private Instant updatedAt;
 
     public enum PainScaleType {
-        EVA, FLACC, NIPS, PAINAD, CRIES
+        EVA,
+        FLACC,
+        NIPS,
+        PAINAD,
+        CRIES
     }
 }

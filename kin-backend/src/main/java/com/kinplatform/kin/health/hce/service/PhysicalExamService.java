@@ -28,6 +28,11 @@ public class PhysicalExamService {
     private final EncounterRepository encounterRepository;
     private final UserRepository userRepository;
 
+    /**
+     * UPSERT del examen físico: uno por encuentro (UNIQUE en V90). Si ya existe
+     * se actualiza la misma fila; así el autosave/doble clic no genera duplicados
+     * ni NonUniqueResultException.
+     */
     @Transactional
     public PhysicalExamResponse recordExam(CreatePhysicalExamRequest request) {
         Encounter encounter = encounterRepository
@@ -41,47 +46,97 @@ public class PhysicalExamService {
 
         validateRanges(request);
 
-        PhysicalExam exam = PhysicalExam.builder()
-                .encounterId(encounter.getId())
-                .evolutionId(request.getEvolutionId())
-                .patientId(encounter.getPatientId())
-                .physicianId(currentUser.getId())
-                .bpSystolic(request.getBpSystolic())
-                .bpDiastolic(request.getBpDiastolic())
-                .heartRate(request.getHeartRate())
-                .respiratoryRate(request.getRespiratoryRate())
-                .temperature(request.getTemperature())
-                .spo2(request.getSpo2())
-                .weightKg(request.getWeightKg())
-                .heightCm(request.getHeightCm())
-                .glasgowScore(request.getGlasgowScore())
-                .painScale(request.getPainScale())
-                .painScaleType(
-                        request.getPainScaleType() != null
-                                ? request.getPainScaleType()
-                                : PhysicalExam.PainScaleType.EVA)
-                .generalAppearance(request.getGeneralAppearance())
-                .headNeck(request.getHeadNeck())
-                .cardiovascular(request.getCardiovascular())
-                .respiratory(request.getRespiratory())
-                .abdominal(request.getAbdominal())
-                .neurological(request.getNeurological())
-                .musculoskeletal(request.getMusculoskeletal())
-                .skin(request.getSkin())
-                .genitourinary(request.getGenitourinary())
-                .psychiatric(request.getPsychiatric())
-                .validatedScales(request.getValidatedScales() != null ? request.getValidatedScales() : "{}")
-                .build();
+        PhysicalExam exam = physicalExamRepository
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounter.getId())
+                .orElseGet(() -> PhysicalExam.builder()
+                        .encounterId(encounter.getId())
+                        .patientId(encounter.getPatientId())
+                        .physicianId(currentUser.getId())
+                        .build());
+
+        applyRequest(exam, request);
 
         // BMI is calculated by DB generated column, but we can compute it for response
         PhysicalExam saved = physicalExamRepository.saveAndFlush(exam);
         return toResponse(saved);
     }
 
+    private static void applyRequest(PhysicalExam exam, CreatePhysicalExamRequest request) {
+        if (request.getEvolutionId() != null) {
+            exam.setEvolutionId(request.getEvolutionId());
+        }
+        if (request.getBpSystolic() != null) {
+            exam.setBpSystolic(request.getBpSystolic());
+        }
+        if (request.getBpDiastolic() != null) {
+            exam.setBpDiastolic(request.getBpDiastolic());
+        }
+        if (request.getHeartRate() != null) {
+            exam.setHeartRate(request.getHeartRate());
+        }
+        if (request.getRespiratoryRate() != null) {
+            exam.setRespiratoryRate(request.getRespiratoryRate());
+        }
+        if (request.getTemperature() != null) {
+            exam.setTemperature(request.getTemperature());
+        }
+        if (request.getSpo2() != null) {
+            exam.setSpo2(request.getSpo2());
+        }
+        if (request.getWeightKg() != null) {
+            exam.setWeightKg(request.getWeightKg());
+        }
+        if (request.getHeightCm() != null) {
+            exam.setHeightCm(request.getHeightCm());
+        }
+        if (request.getGlasgowScore() != null) {
+            exam.setGlasgowScore(request.getGlasgowScore());
+        }
+        if (request.getPainScale() != null) {
+            exam.setPainScale(request.getPainScale());
+        }
+        if (request.getPainScaleType() != null) {
+            exam.setPainScaleType(request.getPainScaleType());
+        }
+        if (request.getGeneralAppearance() != null) {
+            exam.setGeneralAppearance(request.getGeneralAppearance());
+        }
+        if (request.getHeadNeck() != null) {
+            exam.setHeadNeck(request.getHeadNeck());
+        }
+        if (request.getCardiovascular() != null) {
+            exam.setCardiovascular(request.getCardiovascular());
+        }
+        if (request.getRespiratory() != null) {
+            exam.setRespiratory(request.getRespiratory());
+        }
+        if (request.getAbdominal() != null) {
+            exam.setAbdominal(request.getAbdominal());
+        }
+        if (request.getNeurological() != null) {
+            exam.setNeurological(request.getNeurological());
+        }
+        if (request.getMusculoskeletal() != null) {
+            exam.setMusculoskeletal(request.getMusculoskeletal());
+        }
+        if (request.getSkin() != null) {
+            exam.setSkin(request.getSkin());
+        }
+        if (request.getGenitourinary() != null) {
+            exam.setGenitourinary(request.getGenitourinary());
+        }
+        if (request.getPsychiatric() != null) {
+            exam.setPsychiatric(request.getPsychiatric());
+        }
+        if (request.getValidatedScales() != null) {
+            exam.setValidatedScales(request.getValidatedScales());
+        }
+    }
+
     @Transactional(readOnly = true)
     public PhysicalExamResponse getByEncounter(UUID encounterId) {
         PhysicalExam exam = physicalExamRepository
-                .findByEncounterId(encounterId)
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId)
                 .orElseThrow(() -> new EntityNotFoundException("Physical exam not found for encounter"));
 
         checkAccessByExam(exam);

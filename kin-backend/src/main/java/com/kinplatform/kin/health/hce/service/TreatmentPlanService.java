@@ -1,24 +1,23 @@
 package com.kinplatform.kin.health.hce.service;
 
 import com.kinplatform.common.security.AuthenticatedUsers;
-import com.kinplatform.kin.health.hce.dto.CreateTreatmentPlanRequest;
-import com.kinplatform.kin.health.hce.dto.TreatmentPlanResponse;
-import com.kinplatform.kin.health.hce.entity.TreatmentPlan;
-import com.kinplatform.kin.health.hce.entity.Encounter;
-import com.kinplatform.kin.health.hce.repository.EncounterRepository;
-import com.kinplatform.kin.health.hce.repository.TreatmentPlanRepository;
 import com.kinplatform.common.user.User;
 import com.kinplatform.common.user.UserRepository;
+import com.kinplatform.kin.health.hce.dto.CreateTreatmentPlanRequest;
+import com.kinplatform.kin.health.hce.dto.TreatmentPlanResponse;
+import com.kinplatform.kin.health.hce.entity.Encounter;
+import com.kinplatform.kin.health.hce.entity.TreatmentPlan;
+import com.kinplatform.kin.health.hce.repository.EncounterRepository;
+import com.kinplatform.kin.health.hce.repository.TreatmentPlanRepository;
 import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -30,12 +29,14 @@ public class TreatmentPlanService {
 
     @Transactional
     public TreatmentPlanResponse createPlan(CreateTreatmentPlanRequest request) {
-        Encounter encounter = encounterRepository.findById(request.getEncounterId())
+        Encounter encounter = encounterRepository
+                .findById(request.getEncounterId())
                 .orElseThrow(() -> new EntityNotFoundException("Encounter not found"));
 
         checkAccess(encounter);
 
-        User currentUser = AuthenticatedUsers.require(userRepository, SecurityContextHolder.getContext().getAuthentication());
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
 
         TreatmentPlan plan = TreatmentPlan.builder()
                 .encounterId(encounter.getId())
@@ -55,7 +56,8 @@ public class TreatmentPlanService {
 
     @Transactional
     public TreatmentPlanResponse updatePlan(UUID planId, CreateTreatmentPlanRequest request) {
-        TreatmentPlan plan = treatmentPlanRepository.findById(planId)
+        TreatmentPlan plan = treatmentPlanRepository
+                .findById(planId)
                 .orElseThrow(() -> new EntityNotFoundException("Treatment plan not found"));
 
         checkAccessByPlan(plan);
@@ -94,7 +96,8 @@ public class TreatmentPlanService {
      */
     @Transactional
     public TreatmentPlanResponse upsertPlan(UUID encounterId, CreateTreatmentPlanRequest request) {
-        Optional<TreatmentPlan> existing = treatmentPlanRepository.findByEncounterId(encounterId);
+        Optional<TreatmentPlan> existing =
+                treatmentPlanRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId);
         if (existing.isPresent()) {
             return updatePlan(existing.get().getId(), request);
         }
@@ -103,21 +106,23 @@ public class TreatmentPlanService {
 
     @Transactional(readOnly = true)
     public List<TreatmentPlanResponse> getByEncounter(UUID encounterId) {
-        Encounter encounter = encounterRepository.findById(encounterId)
+        Encounter encounter = encounterRepository
+                .findById(encounterId)
                 .orElseThrow(() -> new EntityNotFoundException("Encounter not found"));
 
         checkAccess(encounter);
 
-        return treatmentPlanRepository.findByEncounterId(encounterId)
-                .stream()
+        return treatmentPlanRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     private void checkAccess(Encounter encounter) {
-        User currentUser = AuthenticatedUsers.require(userRepository, SecurityContextHolder.getContext().getAuthentication());
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
         boolean isAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN")
+                        || a.getAuthority().equals("ROLE_ADMIN"));
         boolean isPhysician = encounter.getPhysicianId().equals(currentUser.getId());
 
         if (!isAdmin && !isPhysician) {
@@ -126,9 +131,11 @@ public class TreatmentPlanService {
     }
 
     private void checkAccessByPlan(TreatmentPlan plan) {
-        User currentUser = AuthenticatedUsers.require(userRepository, SecurityContextHolder.getContext().getAuthentication());
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
         boolean isAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN")
+                        || a.getAuthority().equals("ROLE_ADMIN"));
         boolean isPhysician = plan.getPhysicianId().equals(currentUser.getId());
 
         if (!isAdmin && !isPhysician) {
@@ -153,4 +160,3 @@ public class TreatmentPlanService {
                 .build();
     }
 }
-

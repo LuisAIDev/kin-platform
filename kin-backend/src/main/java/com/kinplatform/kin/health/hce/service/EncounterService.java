@@ -112,8 +112,9 @@ public class EncounterService {
         }
 
         // Validar que tenga plan de manejo
-        boolean hasTreatmentPlan =
-                treatmentPlanRepository.findByEncounterId(encounter.getId()).isPresent();
+        boolean hasTreatmentPlan = treatmentPlanRepository
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounter.getId())
+                .isPresent();
         if (!hasTreatmentPlan) {
             throw new IllegalStateException("Cannot close encounter: missing treatment plan");
         }

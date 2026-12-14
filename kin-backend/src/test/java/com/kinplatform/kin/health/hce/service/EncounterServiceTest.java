@@ -1,49 +1,33 @@
 package com.kinplatform.kin.health.hce.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.kinplatform.common.security.AuthenticatedUsers;
 import com.kinplatform.common.security.TenantContext;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.dto.CreateEncounterRequest;
 import com.kinplatform.kin.health.hce.dto.EncounterResponse;
 import com.kinplatform.kin.health.hce.dto.UpdateEncounterRequest;
 import com.kinplatform.kin.health.hce.entity.Encounter;
-import com.kinplatform.kin.health.hce.entity.Encounter.EncounterStatus;
-import com.kinplatform.kin.health.hce.entity.Encounter.EncounterType;
-import com.kinplatform.kin.health.hce.entity.Diagnoses;
-import com.kinplatform.kin.health.hce.entity.Encounter.EncounterStatus;
-import com.kinplatform.kin.health.hce.entity.Encounter.EncounterType;
-import com.kinplatform.kin.health.hce.entity.Diagnoses;
-import com.kinplatform.kin.health.hce.entity.TreatmentPlan;
-import com.kinplatform.kin.health.hce.entity.TreatmentPlan.Conduct;
 import com.kinplatform.kin.health.hce.mapper.EncounterMapper;
 import com.kinplatform.kin.health.hce.repository.EncounterRepository;
-import com.kinplatform.kin.health.hce.repository.DiagnosesRepository;
-import com.kinplatform.kin.health.hce.repository.TreatmentPlanRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
-import jakarta.persistence.EntityNotFoundException;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class EncounterServiceTest {
@@ -96,10 +80,7 @@ class EncounterServiceTest {
 
     private void setupSecurityContext(com.kinplatform.common.user.User user) {
         var auth = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN"))
-        );
+                user.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN")));
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
@@ -121,8 +102,10 @@ class EncounterServiceTest {
         when(encounterRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Mock the static AuthenticatedUsers.require() to return the physician
-        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic = mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
+        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic =
+                mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
+            mockedStatic
+                    .when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
                     .thenReturn(physician);
 
             setupSecurityContext(physician);
@@ -241,7 +224,8 @@ class EncounterServiceTest {
         when(userRepository.findById(any())).thenReturn(java.util.Optional.of(patient));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
+            mockedStatic
+                    .when(() -> AuthenticatedUsers.require(any(), any()))
                     .thenThrow(new IllegalArgumentException("Authenticated user not found"));
             setupSecurityContext(physician);
             try {
@@ -279,8 +263,10 @@ class EncounterServiceTest {
         when(encounterRepository.findById(any())).thenReturn(java.util.Optional.empty());
 
         // Mock the static AuthenticatedUsers.require() to return the physician
-        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic = mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
+        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic =
+                mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
+            mockedStatic
+                    .when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
                     .thenReturn(physician);
 
             setupSecurityContext(physician);
@@ -327,12 +313,15 @@ class EncounterServiceTest {
         when(encounterRepository.findById(any())).thenReturn(java.util.Optional.of(encounter));
         when(diagnosesRepository.existsByEncounterIdAndDiagnosisTypeAndStatus(any(), any(), any()))
                 .thenReturn(true);
-        when(treatmentPlanRepository.findByEncounterId(any())).thenReturn(java.util.Optional.of(treatmentPlan));
+        when(treatmentPlanRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
+                .thenReturn(java.util.Optional.of(treatmentPlan));
         when(encounterRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Mock the static AuthenticatedUsers.require() to return the physician
-        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic = mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
+        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic =
+                mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
+            mockedStatic
+                    .when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
                     .thenReturn(physician);
 
             setupSecurityContext(physician);
@@ -363,8 +352,10 @@ class EncounterServiceTest {
                 .thenReturn(false);
 
         // Mock the static AuthenticatedUsers.require() to return the physician
-        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic = mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
+        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic =
+                mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
+            mockedStatic
+                    .when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
                     .thenReturn(physician);
 
             setupSecurityContext(physician);
@@ -402,11 +393,14 @@ class EncounterServiceTest {
         when(encounterRepository.findById(any())).thenReturn(java.util.Optional.of(encounter));
         when(diagnosesRepository.existsByEncounterIdAndDiagnosisTypeAndStatus(any(), any(), any()))
                 .thenReturn(true);
-        when(treatmentPlanRepository.findByEncounterId(any())).thenReturn(java.util.Optional.empty());
+        when(treatmentPlanRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
+                .thenReturn(java.util.Optional.empty());
 
         // Mock the static AuthenticatedUsers.require() to return the physician
-        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic = mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
+        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic =
+                mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
+            mockedStatic
+                    .when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
                     .thenReturn(physician);
 
             setupSecurityContext(physician);
@@ -438,8 +432,10 @@ class EncounterServiceTest {
                 .build();
 
         // Mock the static AuthenticatedUsers.require to return a different physician
-        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic = mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
+        try (MockedStatic<com.kinplatform.common.security.AuthenticatedUsers> mockedStatic =
+                mockStatic(com.kinplatform.common.security.AuthenticatedUsers.class)) {
+            mockedStatic
+                    .when(() -> com.kinplatform.common.security.AuthenticatedUsers.require(any(), any()))
                     .thenReturn(otherPhysician);
 
             setupSecurityContext(otherPhysician);
@@ -455,4 +451,3 @@ class EncounterServiceTest {
         }
     }
 }
-

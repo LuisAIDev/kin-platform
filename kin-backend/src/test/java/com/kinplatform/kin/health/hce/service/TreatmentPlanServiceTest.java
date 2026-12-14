@@ -1,6 +1,13 @@
 package com.kinplatform.kin.health.hce.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.dto.CreateTreatmentPlanRequest;
 import com.kinplatform.kin.health.hce.dto.TreatmentPlanResponse;
 import com.kinplatform.kin.health.hce.entity.Encounter;
@@ -9,9 +16,11 @@ import com.kinplatform.kin.health.hce.entity.Encounter.EncounterType;
 import com.kinplatform.kin.health.hce.entity.TreatmentPlan;
 import com.kinplatform.kin.health.hce.repository.EncounterRepository;
 import com.kinplatform.kin.health.hce.repository.TreatmentPlanRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,16 +31,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TreatmentPlanServiceTest {
@@ -79,10 +78,7 @@ class TreatmentPlanServiceTest {
 
     private void setupSecurityContext(User user) {
         var auth = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN"))
-        );
+                user.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN")));
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
@@ -96,15 +92,14 @@ class TreatmentPlanServiceTest {
         when(treatmentPlanRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
             CreateTreatmentPlanRequest request = CreateTreatmentPlanRequest.builder()
                     .encounterId(encounterId)
                     .conduct(TreatmentPlan.Conduct.OUTPATIENT_TREATMENT)
-                    .therapeuticGoals(new String[]{"Controlar dolor", "Mejorar movilidad"})
+                    .therapeuticGoals(new String[] {"Controlar dolor", "Mejorar movilidad"})
                     .followupPlan("Reevaluación en 2 semanas")
                     .reevaluationCriteria("Dolor < 3 en EVA")
                     .prognosis(TreatmentPlan.Prognosis.GOOD)
@@ -131,8 +126,7 @@ class TreatmentPlanServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.empty());
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -154,8 +148,7 @@ class TreatmentPlanServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -164,8 +157,7 @@ class TreatmentPlanServiceTest {
                     .conduct(null)
                     .build();
 
-            assertThatThrownBy(() -> treatmentPlanService.createPlan(request))
-                    .isInstanceOf(NullPointerException.class);
+            assertThatThrownBy(() -> treatmentPlanService.createPlan(request)).isInstanceOf(NullPointerException.class);
         } finally {
             clearSecurityContext();
         }
@@ -177,8 +169,7 @@ class TreatmentPlanServiceTest {
         when(treatmentPlanRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -212,8 +203,7 @@ class TreatmentPlanServiceTest {
         when(treatmentPlanRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -267,12 +257,11 @@ class TreatmentPlanServiceTest {
                 .conduct(TreatmentPlan.Conduct.REFERRAL)
                 .build();
 
-        when(treatmentPlanRepository.findByEncounterId(any()))
+        when(treatmentPlanRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
                 .thenReturn(Optional.of(plan1));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -288,12 +277,11 @@ class TreatmentPlanServiceTest {
     @Test
     void getByEncounter_returnsEmptyWhenNoPlans() {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
-        when(treatmentPlanRepository.findByEncounterId(any()))
+        when(treatmentPlanRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
                 .thenReturn(Optional.empty());
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -314,4 +302,3 @@ class TreatmentPlanServiceTest {
                 .hasMessageContaining("Encounter not found");
     }
 }
-

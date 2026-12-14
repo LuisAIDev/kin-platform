@@ -1,6 +1,8 @@
 package com.kinplatform.kin.health.hce.service;
 
 import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.dto.CreateMedicalOrderRequest;
 import com.kinplatform.kin.health.hce.dto.MedicalOrderResponse;
 import com.kinplatform.kin.health.hce.entity.Encounter;
@@ -9,18 +11,15 @@ import com.kinplatform.kin.health.hce.entity.TreatmentPlan;
 import com.kinplatform.kin.health.hce.repository.EncounterRepository;
 import com.kinplatform.kin.health.hce.repository.MedicalOrderRepository;
 import com.kinplatform.kin.health.hce.repository.TreatmentPlanRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -33,12 +32,14 @@ public class MedicalOrderService {
 
     @Transactional
     public MedicalOrderResponse addOrder(CreateMedicalOrderRequest request) {
-        TreatmentPlan treatmentPlan = treatmentPlanRepository.findById(request.getTreatmentPlanId())
+        TreatmentPlan treatmentPlan = treatmentPlanRepository
+                .findById(request.getTreatmentPlanId())
                 .orElseThrow(() -> new EntityNotFoundException("Treatment plan not found"));
 
         checkAccessByTreatmentPlan(treatmentPlan);
 
-        User currentUser = AuthenticatedUsers.require(userRepository, SecurityContextHolder.getContext().getAuthentication());
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
 
         MedicalOrder order = MedicalOrder.builder()
                 .treatmentPlanId(treatmentPlan.getId())
@@ -67,10 +68,12 @@ public class MedicalOrderService {
 
     @Transactional
     public MedicalOrderResponse addOrderForEncounter(UUID encounterId, CreateMedicalOrderRequest request) {
-        Encounter encounter = encounterRepository.findById(encounterId)
+        Encounter encounter = encounterRepository
+                .findById(encounterId)
                 .orElseThrow(() -> new EntityNotFoundException("Encounter not found"));
 
-        TreatmentPlan treatmentPlan = treatmentPlanRepository.findByEncounterId(encounter.getId())
+        TreatmentPlan treatmentPlan = treatmentPlanRepository
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounter.getId())
                 .orElseThrow(() -> new EntityNotFoundException("No treatment plan found for encounter"));
 
         request.setTreatmentPlanId(treatmentPlan.getId());
@@ -79,7 +82,8 @@ public class MedicalOrderService {
 
     @Transactional
     public MedicalOrderResponse executeOrder(UUID orderId, UUID executedBy) {
-        MedicalOrder order = medicalOrderRepository.findById(orderId)
+        MedicalOrder order = medicalOrderRepository
+                .findById(orderId)
                 .orElseThrow(() -> new EntityNotFoundException("Medical order not found"));
 
         checkAccessByOrder(order);
@@ -101,7 +105,8 @@ public class MedicalOrderService {
 
     @Transactional
     public MedicalOrderResponse cancelOrder(UUID orderId, String reason) {
-        MedicalOrder order = medicalOrderRepository.findById(orderId)
+        MedicalOrder order = medicalOrderRepository
+                .findById(orderId)
                 .orElseThrow(() -> new EntityNotFoundException("Medical order not found"));
 
         checkAccessByOrder(order);
@@ -120,29 +125,30 @@ public class MedicalOrderService {
 
     @Transactional(readOnly = true)
     public List<MedicalOrderResponse> getByTreatmentPlan(UUID treatmentPlanId) {
-        TreatmentPlan treatmentPlan = treatmentPlanRepository.findById(treatmentPlanId)
+        TreatmentPlan treatmentPlan = treatmentPlanRepository
+                .findById(treatmentPlanId)
                 .orElseThrow(() -> new EntityNotFoundException("Treatment plan not found"));
 
         checkAccessByTreatmentPlan(treatmentPlan);
 
-        return medicalOrderRepository.findByTreatmentPlanIdOrderByOrderedAtDesc(treatmentPlanId)
-                .stream()
+        return medicalOrderRepository.findByTreatmentPlanIdOrderByOrderedAtDesc(treatmentPlanId).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<MedicalOrderResponse> getByEncounter(UUID encounterId) {
-        return medicalOrderRepository.findByEncounterIdOrderByOrderedAtDescList(encounterId)
-                .stream()
+        return medicalOrderRepository.findByEncounterIdOrderByOrderedAtDescList(encounterId).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     private void checkAccessByTreatmentPlan(TreatmentPlan treatmentPlan) {
-        User currentUser = AuthenticatedUsers.require(userRepository, SecurityContextHolder.getContext().getAuthentication());
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
         boolean isAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN")
+                        || a.getAuthority().equals("ROLE_ADMIN"));
         boolean isPhysician = treatmentPlan.getPhysicianId().equals(currentUser.getId());
 
         if (!isAdmin && !isPhysician) {
@@ -151,9 +157,11 @@ public class MedicalOrderService {
     }
 
     private void checkAccessByOrder(MedicalOrder order) {
-        User currentUser = AuthenticatedUsers.require(userRepository, SecurityContextHolder.getContext().getAuthentication());
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
         boolean isAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN") || a.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_IPS_ADMIN")
+                        || a.getAuthority().equals("ROLE_ADMIN"));
         boolean isPhysician = order.getPhysicianId().equals(currentUser.getId());
 
         if (!isAdmin && !isPhysician) {
@@ -171,7 +179,7 @@ public class MedicalOrderService {
             return providedPlanId;
         }
         return treatmentPlanRepository
-                .findByEncounterId(encounterId)
+                .findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId)
                 .map(TreatmentPlan::getId)
                 .orElse(null);
     }
@@ -187,7 +195,8 @@ public class MedicalOrderService {
      */
     @Transactional
     public MedicalOrderResponse updateOrder(UUID id, CreateMedicalOrderRequest request) {
-        MedicalOrder existing = medicalOrderRepository.findById(id)
+        MedicalOrder existing = medicalOrderRepository
+                .findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Medical order not found with id: " + id));
 
         // Validar acceso usando la orden existente
@@ -230,16 +239,15 @@ public class MedicalOrderService {
      */
     @Transactional
     public void deleteOrder(UUID id) {
-        MedicalOrder existing = medicalOrderRepository.findById(id)
+        MedicalOrder existing = medicalOrderRepository
+                .findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Medical order not found with id: " + id));
 
         checkAccessByOrder(existing);
 
         // No permitir borrar �rdenes ya ejecutadas
         if (existing.getStatus() == MedicalOrder.Status.EXECUTED) {
-            throw new IllegalStateException(
-                    "Cannot delete an EXECUTED medical order. Cancel it first if needed."
-            );
+            throw new IllegalStateException("Cannot delete an EXECUTED medical order. Cancel it first if needed.");
         }
 
         medicalOrderRepository.deleteById(id);
@@ -274,4 +282,3 @@ public class MedicalOrderService {
                 .build();
     }
 }
-

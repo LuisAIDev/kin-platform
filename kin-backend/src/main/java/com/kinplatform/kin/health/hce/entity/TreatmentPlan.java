@@ -1,16 +1,16 @@
 package com.kinplatform.kin.health.hce.entity;
 
 import jakarta.persistence.*;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Data
@@ -18,12 +18,14 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "treatment_plans",
-       indexes = {
-           @Index(name = "idx_treatment_plans_encounter_id", columnList = "encounter_id"),
-           @Index(name = "idx_treatment_plans_patient_id", columnList = "patient_id"),
-           @Index(name = "idx_treatment_plans_physician_id", columnList = "physician_id")
-       })
+@Table(
+        name = "treatment_plans",
+        uniqueConstraints = @UniqueConstraint(name = "uq_treatment_plans_encounter_id", columnNames = "encounter_id"),
+        indexes = {
+            @Index(name = "idx_treatment_plans_encounter_id", columnList = "encounter_id"),
+            @Index(name = "idx_treatment_plans_patient_id", columnList = "patient_id"),
+            @Index(name = "idx_treatment_plans_physician_id", columnList = "physician_id")
+        })
 public class TreatmentPlan {
 
     @Id
@@ -70,10 +72,21 @@ public class TreatmentPlan {
     private Instant updatedAt;
 
     public enum Conduct {
-        OBSERVATION, OUTPATIENT_TREATMENT, REFERRAL, HOSPITALIZATION, SURGERY, PALLIATIVE, REHABILITATION
+        OBSERVATION,
+        OUTPATIENT_TREATMENT,
+        REFERRAL,
+        HOSPITALIZATION,
+        SURGERY,
+        PALLIATIVE,
+        REHABILITATION
     }
 
     public enum Prognosis {
-        EXCELLENT, GOOD, FAIR, POOR, GUARDED, UNKNOWN
+        EXCELLENT,
+        GOOD,
+        FAIR,
+        POOR,
+        GUARDED,
+        UNKNOWN
     }
 }

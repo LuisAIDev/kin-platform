@@ -1,6 +1,13 @@
 package com.kinplatform.kin.health.hce.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 import com.kinplatform.common.security.AuthenticatedUsers;
+import com.kinplatform.common.user.User;
+import com.kinplatform.common.user.UserRepository;
 import com.kinplatform.kin.health.hce.dto.CreatePhysicalExamRequest;
 import com.kinplatform.kin.health.hce.dto.PhysicalExamResponse;
 import com.kinplatform.kin.health.hce.entity.Encounter;
@@ -9,9 +16,11 @@ import com.kinplatform.kin.health.hce.entity.Encounter.EncounterType;
 import com.kinplatform.kin.health.hce.entity.PhysicalExam;
 import com.kinplatform.kin.health.hce.repository.EncounterRepository;
 import com.kinplatform.kin.health.hce.repository.PhysicalExamRepository;
-import com.kinplatform.common.user.User;
-import com.kinplatform.common.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,16 +31,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PhysicalExamServiceTest {
@@ -79,10 +78,7 @@ class PhysicalExamServiceTest {
 
     private void setupSecurityContext(User user) {
         var auth = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
-                null,
-                List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN"))
-        );
+                user.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_PHYSICIAN")));
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
@@ -96,8 +92,7 @@ class PhysicalExamServiceTest {
         when(physicalExamRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -134,12 +129,49 @@ class PhysicalExamServiceTest {
     }
 
     @Test
+    void recordExam_whenExists_updatesSameRowInsteadOfCreating() {
+        UUID examId = UUID.randomUUID();
+        PhysicalExam existing = PhysicalExam.builder()
+                .id(examId)
+                .encounterId(encounterId)
+                .patientId(patientId)
+                .physicianId(physicianId)
+                .bpSystolic(110)
+                .heartRate(60)
+                .build();
+
+        when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
+        when(physicalExamRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(encounterId))
+                .thenReturn(Optional.of(existing));
+        when(physicalExamRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
+            setupSecurityContext(physician);
+
+            CreatePhysicalExamRequest request = CreatePhysicalExamRequest.builder()
+                    .encounterId(encounterId)
+                    .bpSystolic(130)
+                    .heartRate(85)
+                    .build();
+
+            PhysicalExamResponse response = physicalExamService.recordExam(request);
+
+            assertThat(response.getId()).isEqualTo(examId);
+            assertThat(response.getBpSystolic()).isEqualTo(130);
+            assertThat(response.getHeartRate()).isEqualTo(85);
+            verify(physicalExamRepository).saveAndFlush(existing);
+        } finally {
+            clearSecurityContext();
+        }
+    }
+
+    @Test
     void recordExam_throwsWhenEncounterNotFound() {
         when(encounterRepository.findById(any())).thenReturn(Optional.empty());
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -160,8 +192,7 @@ class PhysicalExamServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -183,8 +214,7 @@ class PhysicalExamServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -206,8 +236,7 @@ class PhysicalExamServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -229,8 +258,7 @@ class PhysicalExamServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -252,8 +280,7 @@ class PhysicalExamServiceTest {
         when(encounterRepository.findById(any())).thenReturn(Optional.of(encounter));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -276,8 +303,7 @@ class PhysicalExamServiceTest {
         when(physicalExamRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -306,11 +332,11 @@ class PhysicalExamServiceTest {
                 .bpSystolic(120)
                 .build();
 
-        when(physicalExamRepository.findByEncounterId(any())).thenReturn(Optional.of(exam));
+        when(physicalExamRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
+                .thenReturn(Optional.of(exam));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -325,7 +351,8 @@ class PhysicalExamServiceTest {
 
     @Test
     void getByEncounter_throwsWhenNotFound() {
-        when(physicalExamRepository.findByEncounterId(any())).thenReturn(Optional.empty());
+        when(physicalExamRepository.findFirstByEncounterIdOrderByUpdatedAtDesc(any()))
+                .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> physicalExamService.getByEncounter(UUID.randomUUID()))
                 .isInstanceOf(EntityNotFoundException.class)
@@ -352,12 +379,10 @@ class PhysicalExamServiceTest {
                 .bpSystolic(130)
                 .build();
 
-        when(physicalExamRepository.findByPatientIdOrderByRecordedAtDesc(any()))
-                .thenReturn(List.of(exam2, exam1));
+        when(physicalExamRepository.findByPatientIdOrderByRecordedAtDesc(any())).thenReturn(List.of(exam2, exam1));
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -372,12 +397,10 @@ class PhysicalExamServiceTest {
 
     @Test
     void getLatestByPatient_throwsWhenNoExams() {
-        when(physicalExamRepository.findByPatientIdOrderByRecordedAtDesc(any()))
-                .thenReturn(List.of());
+        when(physicalExamRepository.findByPatientIdOrderByRecordedAtDesc(any())).thenReturn(List.of());
 
         try (MockedStatic<AuthenticatedUsers> mockedStatic = mockStatic(AuthenticatedUsers.class)) {
-            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any()))
-                    .thenReturn(physician);
+            mockedStatic.when(() -> AuthenticatedUsers.require(any(), any())).thenReturn(physician);
 
             setupSecurityContext(physician);
 
@@ -389,4 +412,3 @@ class PhysicalExamServiceTest {
         }
     }
 }
-
