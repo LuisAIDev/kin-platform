@@ -1,12 +1,21 @@
 import { z } from 'zod';
 
+// Los `<input type="date">` envían `''` cuando están vacíos. `.optional()` solo
+// acepta `undefined`, por eso una fecha sin asterisco fallaba igual. Normalizamos
+// el string vacío a `undefined` antes de validar.
+const optionalDate = () =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().date('Fecha inválida').optional().nullable()
+  );
+
 export const allergySchema = z.object({
   id: z.string().uuid().optional(),
   patientId: z.string().uuid(),
   allergen: z.string().min(1, 'El alérgeno es obligatorio').max(200),
   reaction: z.string().max(500).optional(),
   severity: z.enum(['MILD', 'MODERATE', 'SEVERE', 'ANAPHYLAXIS']).default('MILD'),
-  onsetDate: z.string().date('Fecha inválida').optional(),
+  onsetDate: optionalDate(),
   status: z.enum(['ACTIVE', 'RESOLVED', 'UNKNOWN']).default('ACTIVE'),
   notes: z.string().max(500).optional(),
 });
@@ -32,8 +41,8 @@ export const medicationSchema = z.object({
   dosage: z.string().max(100).optional(),
   frequency: z.string().max(100).optional(),
   route: z.string().max(50).optional(),
-  startDate: z.string().date('Fecha inválida').optional(),
-  endDate: z.string().date('Fecha inválida').optional(),
+  startDate: optionalDate(),
+  endDate: optionalDate(),
   isActive: z.boolean().default(true),
   indication: z.string().max(200).optional(),
   notes: z.string().max(500).optional(),
@@ -48,7 +57,7 @@ export const vaccineSchema = z.object({
   dose: z.string().max(50).optional(),
   date: z.string().date('Fecha inválida'),
   batch: z.string().max(50).optional(),
-  nextDoseDate: z.string().date('Fecha inválida').optional(),
+  nextDoseDate: optionalDate(),
   notes: z.string().max(500).optional(),
 });
 
@@ -78,8 +87,8 @@ export const toxicHabitSchema = z.object({
   substance: z.enum(['TOBACCO', 'ALCOHOL', 'CANNABIS', 'COCAINE', 'OPIOIDS', 'OTHER']),
   frequency: z.string().max(100).optional(),
   quantity: z.string().max(100).optional(),
-  startDate: z.string().date('Fecha inválida').optional(),
-  endDate: z.string().date('Fecha inválida').optional(),
+  startDate: optionalDate(),
+  endDate: optionalDate(),
   isActive: z.boolean().default(true),
   notes: z.string().max(500).optional(),
 });
@@ -94,7 +103,7 @@ export const gynecoObstetricSchema = z.object({
   abortions: z.number().int().min(0).default(0),
   cesareans: z.number().int().min(0).default(0),
   livingChildren: z.number().int().min(0).default(0),
-  lastMenstrualPeriod: z.string().date('Fecha inválida').optional(),
+  lastMenstrualPeriod: optionalDate(),
   menarcheAge: z.number().int().min(8).max(30).optional(),
   menopauseAge: z.number().int().min(35).max(65).optional(),
   contraceptiveMethod: z.string().max(100).optional(),

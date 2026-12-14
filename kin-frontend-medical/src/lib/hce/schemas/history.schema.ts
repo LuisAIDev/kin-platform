@@ -1,12 +1,19 @@
 import { z } from 'zod';
 
+// Igual que en historyStep.schema: `''` (input date vacío) equivale a sin fecha.
+const optionalDate = () =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().date('Fecha inválida').optional().nullable()
+  );
+
 export const allergySchema = z.object({
   id: z.string().uuid().optional(),
   patientId: z.string().uuid(),
   allergen: z.string().min(1, 'El alérgeno es obligatorio').max(200),
   reaction: z.string().max(500).optional(),
   severity: z.enum(['LEVE', 'MODERADA', 'GRAVE', 'ANAFILAXIA']).optional(),
-  onsetDate: z.string().date('Fecha inválida').optional(),
+  onsetDate: optionalDate(),
   notes: z.string().max(500).optional(),
 });
 
@@ -30,8 +37,8 @@ export const medicationSchema = z.object({
   dosage: z.string().max(100).optional(),
   frequency: z.string().max(100).optional(),
   route: z.string().max(50).optional(),
-  startDate: z.string().date('Fecha inválida').optional(),
-  endDate: z.string().date('Fecha inválida').optional(),
+  startDate: optionalDate(),
+  endDate: optionalDate(),
   isActive: z.boolean().optional(),
   indication: z.string().max(200).optional(),
   notes: z.string().max(500).optional(),
@@ -46,7 +53,7 @@ export const vaccineSchema = z.object({
   date: z.string().date('Fecha inválida'),
   dose: z.string().max(50).optional(),
   batch: z.string().max(50).optional(),
-  nextDoseDate: z.string().date('Fecha inválida').optional(),
+  nextDoseDate: optionalDate(),
   notes: z.string().max(500).optional(),
 });
 
@@ -71,8 +78,8 @@ export const toxicHabitSchema = z.object({
   substance: z.enum(['TABACO', 'ALCOHOL', 'CANNABIS', 'COCAINA', 'OTRAS_DROGAS']),
   frequency: z.string().max(100).optional(),
   quantity: z.string().max(100).optional(),
-  startDate: z.string().date('Fecha inválida').optional(),
-  endDate: z.string().date('Fecha inválida').optional(),
+  startDate: optionalDate(),
+  endDate: optionalDate(),
   isActive: z.boolean().optional(),
   notes: z.string().max(500).optional(),
 });
@@ -87,7 +94,7 @@ export const gynecoObstetricSchema = z.object({
   abortions: z.number().int().min(0).optional(),
   cesareans: z.number().int().min(0).optional(),
   livingChildren: z.number().int().min(0).optional(),
-  lastMenstrualPeriod: z.string().date('Fecha inválida').optional(),
+  lastMenstrualPeriod: optionalDate(),
   menarcheAge: z.number().int().min(8).max(30).optional(),
   menopauseAge: z.number().int().min(35).max(65).optional(),
   contraceptiveMethod: z.string().max(100).optional(),

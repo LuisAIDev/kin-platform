@@ -38,6 +38,25 @@ describe('historyStepSchema', () => {
       expect(result.data!.severity).toBe('MILD');
     });
 
+    it('should accept allergy with empty onsetDate (input date vacío)', () => {
+      const allergy = {
+        patientId: '123e4567-e89b-12d3-a456-426614174000',
+        allergen: 'Polen',
+        onsetDate: '',
+      };
+      const result = allergySchema.safeParse(allergy);
+      expect(result.success).toBe(true);
+    });
+
+    it('should accept allergy without onsetDate', () => {
+      const allergy = {
+        patientId: '123e4567-e89b-12d3-a456-426614174000',
+        allergen: 'Polen',
+      };
+      const result = allergySchema.safeParse(allergy);
+      expect(result.success).toBe(true);
+    });
+
     it('should reject invalid severity', () => {
       const allergy = {
         patientId: '123e4567-e89b-12d3-a456-426614174000',
@@ -114,6 +133,19 @@ describe('historyStepSchema', () => {
       const result = medicationSchema.safeParse(med);
       expect(result.success).toBe(true);
       expect(result.data!.isActive).toBe(true);
+    });
+
+    it('should accept empty startDate and endDate (opcionales)', () => {
+      const med = {
+        patientId: '123e4567-e89b-12d3-a456-426614174000',
+        name: 'Aspirina',
+        startDate: '',
+        endDate: '',
+      };
+      const result = medicationSchema.safeParse(med);
+      expect(result.success).toBe(true);
+      expect(result.data?.startDate).toBeUndefined();
+      expect(result.data?.endDate).toBeUndefined();
     });
   });
 

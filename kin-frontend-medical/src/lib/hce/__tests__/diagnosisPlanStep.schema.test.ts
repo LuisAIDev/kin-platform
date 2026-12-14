@@ -192,6 +192,18 @@ describe('diagnosisPlanStepSchema', () => {
       expect(result.success).toBe(true);
     });
 
+    it('should treat empty durationDays (NaN) as optional', () => {
+      const order = {
+        encounterId: '123e4567-e89b-12d3-a456-426614174000',
+        orderType: 'MEDICATION',
+        drugName: 'Paracetamol',
+        durationDays: Number.NaN,
+      };
+      const result = medicalOrderSchema.safeParse(order);
+      expect(result.success).toBe(true);
+      expect(result.data?.durationDays).toBeUndefined();
+    });
+
     it('should validate a valid procedure order with CUPS', () => {
       const validOrder = {
         encounterId: '123e4567-e89b-12d3-a456-426614174000',

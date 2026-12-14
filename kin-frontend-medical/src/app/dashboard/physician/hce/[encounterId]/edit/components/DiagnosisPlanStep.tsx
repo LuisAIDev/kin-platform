@@ -18,7 +18,7 @@ import {
   getOrderTypeLabel, getOrderPriorityLabel,
   type DiagnosisFormData, type TreatmentPlanFormData, type MedicalOrderFormData,
 } from '@/lib/hce/schemas/diagnosisPlanStep.schema';
-import { useDiagnoses, useTreatmentPlan, useMedicalOrders } from '@/lib/hce/hooks';
+import { useDiagnoses, useTreatmentPlan, useMedicalOrders, useCreateMedicalOrder } from '@/lib/hce/hooks';
 
 const DIAGNOSIS_TYPES = [
   { value: 'PRINCIPAL', label: 'Principal' },
@@ -162,9 +162,11 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   const { data: diagnoses, isLoading: diagLoading, refetch: refetchDiag } = useDiagnoses(encounterId);
   const { data: treatmentPlan, isLoading: planLoading } = useTreatmentPlan(encounterId);
   const { data: orders, isLoading: ordersLoading } = useMedicalOrders(encounterId);
+  const createOrderMutation = useCreateMedicalOrder(encounterId);
 
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [saveTimer, setSaveTimer] = useState<NodeJS.Timeout | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
 
   const [openDiagnosisModal, setOpenDiagnosisModal] = useState(false);
   const [editingDiagnosis, setEditingDiagnosis] = useState<any>(null);
@@ -204,11 +206,24 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   };
 
   const onOrderSubmit = async (data: any) => {
+    setOrderError(null);
     try {
+      // El backend resuelve el plan del encuentro. Si ya lo tenemos cargado,
+      // lo enviamos para cumplir la validación del DTO.
+      const planId = (treatmentPlan as any)?.id;
+      await createOrderMutation.mutateAsync({
+        ...data,
+        encounterId,
+        ...(planId ? { treatmentPlanId: planId } : {}),
+      } as any);
       setLastSaved(new Date());
+      setOpenOrderModal(false);
+      setEditingOrder(null);
+      orderForm.reset({ encounterId, orderType: 'MEDICATION', priority: 'ROUTINE' });
       onSave();
     } catch (err) {
       console.error('Error saving order:', err);
+      setOrderError('No se pudo guardar la orden médica. Intenta nuevamente.');
     }
   };
 
@@ -235,6 +250,7 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   const handleCloseOrderModal = () => {
     setOpenOrderModal(false);
     setEditingOrder(null);
+    setOrderError(null);
     orderForm.reset({ encounterId, orderType: 'MEDICATION', priority: 'ROUTINE' });
   };
 
@@ -290,15 +306,18 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
           </div>
         </div>
 
-        {/* Diagnosis Modal */}
-        <DiagnosisModal
-          form={diagnosisForm}
-          onSubmit={() => {}}
-          onClose={() => setOpenDiagnosisModal(false)}
-          isSubmitting={false}
-          editingDiagnosis={null}
-          existingDiagnoses={[]}
-        />
+        {/* Diagnosis Modal: montado solo cuando está abierto (evita overlay
+            permanente que bloquea la navegación del wizard). */}
+        {openDiagnosisModal && (
+          <DiagnosisModal
+            form={diagnosisForm}
+            onSubmit={() => {}}
+            onClose={handleCloseDiagnosisModal}
+            isSubmitting={false}
+            editingDiagnosis={editingDiagnosis}
+            existingDiagnoses={[]}
+          />
+        )}
       </CollapsibleSection>
 
       {/* Treatment Plan Section */}
@@ -364,7 +383,11 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
           <h3 className="text-md font-medium text-neutral-700">Órdenes Médicas</h3>
           <button
             type="button"
-            onClick={() => { orderForm.reset({ encounterId, orderType: 'MEDICATION', priority: 'ROUTINE' }); setOpenOrderModal(true); }}
+            onClick={() => {
+              setOrderError(null);
+              orderForm.reset({ encounterId, orderType: 'MEDICATION', priority: 'ROUTINE' });
+              setOpenOrderModal(true);
+            }}
             className="flex items-center gap-2 rounded-lg bg-medical-600 px-4 py-2 text-sm font-medium text-white hover:bg-medical-700"
           >
             <Plus className="w-4 h-4" /> Agregar Orden
@@ -378,14 +401,18 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
           </div>
         </div>
 
-        {/* Order Modal */}
-        <OrderModal
-          form={orderForm}
-          onSubmit={() => {}}
-          onClose={() => setOpenOrderModal(false)}
-          isSubmitting={false}
-          editingOrder={null}
-        />
+        {/* Order Modal: solo se monta cuando está abierto para no dejar el
+            overlay `fixed inset-0` bloqueando el resto del wizard. */}
+        {openOrderModal && (
+          <OrderModal
+            form={orderForm}
+            onSubmit={onOrderSubmit}
+            onClose={handleCloseOrderModal}
+            isSubmitting={createOrderMutation.isPending}
+            editingOrder={editingOrder}
+            error={orderError}
+          />
+        )}
       </CollapsibleSection>
 
       <div className="flex items-center justify-between pt-4">
@@ -464,12 +491,13 @@ function DiagnosisModal({ form, onSubmit, onClose, isSubmitting, editingDiagnosi
   );
 }
 
-function OrderModal({ form, onSubmit, onClose, isSubmitting, editingOrder }: {
+function OrderModal({ form, onSubmit, onClose, isSubmitting, editingOrder, error }: {
   form: ReturnType<typeof useForm<any>>;
   onSubmit: (data: any) => void;
   onClose: () => void;
   isSubmitting: boolean;
   editingOrder: any;
+  error?: string | null;
 }) {
   const orderType = form.watch('orderType');
 
@@ -478,7 +506,7 @@ function OrderModal({ form, onSubmit, onClose, isSubmitting, editingOrder }: {
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
         <div className="sticky top-0 flex items-center justify-between border-b border-neutral-200 bg-white p-4 rounded-t-2xl">
           <h2 id="order-modal-title" className="text-lg font-semibold text-neutral-800">Nueva Orden Médica</h2>
-          <button onClick={onClose} className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100" aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100" aria-label="Cerrar">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -529,6 +557,9 @@ function OrderModal({ form, onSubmit, onClose, isSubmitting, editingOrder }: {
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-1">Días</label>
                 <input {...form.register('durationDays', { valueAsNumber: true })} type="number" min={1} max={365} placeholder="7" className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-medical-500" />
+                {form.formState.errors.durationDays && (
+                  <p className="mt-1 text-sm text-red-600">{form.formState.errors.durationDays.message as string}</p>
+                )}
               </div>
             </div>
           )}
@@ -537,6 +568,9 @@ function OrderModal({ form, onSubmit, onClose, isSubmitting, editingOrder }: {
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-1">Código CUPS *</label>
               <input {...form.register('cupsCode')} placeholder="890201, 900301..." className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-medical-500" />
+              {form.formState.errors.cupsCode && (
+                <p className="mt-1 text-sm text-red-600">{form.formState.errors.cupsCode.message as string}</p>
+              )}
             </div>
           )}
 
@@ -554,12 +588,30 @@ function OrderModal({ form, onSubmit, onClose, isSubmitting, editingOrder }: {
             </div>
           </div>
 
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {error}
+            </div>
+          )}
+
           <div className="sticky bottom-0 border-t border-neutral-200 bg-white p-4 rounded-b-2xl flex justify-end gap-3">
             <button type="button" onClick={onClose} className="flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50">
               <X className="w-4 h-4" /> Cancelar
             </button>
-            <button type="submit" disabled={false} className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700">
-              Guardar
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Guardando...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" /> Guardar
+                </>
+              )}
             </button>
           </div>
         </form>

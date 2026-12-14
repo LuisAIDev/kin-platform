@@ -42,7 +42,7 @@ export const WizardNavigation: FC<WizardNavigationProps> = ({
       <button
         type="button"
         onClick={onPrevious}
-        disabled={isFirstStep || isSubmitting}
+        disabled={isFirstStep}
         className="flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         aria-label="Paso anterior"
       >

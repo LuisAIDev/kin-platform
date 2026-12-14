@@ -91,7 +91,17 @@ export const medicalOrderSchema = z.object({
   doseUnit: z.string().max(20).optional(),
   route: z.string().max(50).optional(),
   frequency: z.string().max(100).optional(),
-  durationDays: z.number().int().min(1).max(365).optional(),
+  // `valueAsNumber` devuelve NaN cuando el input numérico está vacío.
+  durationDays: z.preprocess(
+    (value) =>
+      value === '' ||
+      value === null ||
+      value === undefined ||
+      (typeof value === 'number' && Number.isNaN(value))
+        ? undefined
+        : value,
+    z.coerce.number().int().min(1).max(365).optional()
+  ),
   cupsCode: z.string().max(20).optional(),
   instructions: z.string().max(1000).optional(),
 }).refine((data) => {

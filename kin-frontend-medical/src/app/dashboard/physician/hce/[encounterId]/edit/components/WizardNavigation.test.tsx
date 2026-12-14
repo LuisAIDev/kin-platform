@@ -37,4 +37,23 @@ describe('WizardNavigation', () => {
 
     expect(screen.getByRole('button', { name: 'Finalizar y cerrar consulta' })).toBeDisabled();
   });
+
+  it('mantiene "Anterior" habilitado aunque se esté enviando y navega hacia atrás', () => {
+    const onPrevious = vi.fn();
+    render(
+      <WizardNavigation
+        {...baseProps}
+        currentStepIndex={5}
+        currentStep="diagnosisPlan"
+        isSubmitting
+        onPrevious={onPrevious}
+      />
+    );
+
+    const previous = screen.getByRole('button', { name: 'Paso anterior' });
+    expect(previous).toBeEnabled();
+
+    fireEvent.click(previous);
+    expect(onPrevious).toHaveBeenCalledTimes(1);
+  });
 });
