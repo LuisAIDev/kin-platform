@@ -18,7 +18,14 @@ import {
   getOrderTypeLabel, getOrderPriorityLabel,
   type DiagnosisFormData, type TreatmentPlanFormData, type MedicalOrderFormData,
 } from '@/lib/hce/schemas/diagnosisPlanStep.schema';
-import { useDiagnoses, useTreatmentPlan, useMedicalOrders, useCreateMedicalOrder } from '@/lib/hce/hooks';
+import {
+  useDiagnoses,
+  useTreatmentPlan,
+  useMedicalOrders,
+  useCreateMedicalOrder,
+  useCreateDiagnosis,
+  useCreateTreatmentPlan,
+} from '@/lib/hce/hooks';
 
 const DIAGNOSIS_TYPES = [
   { value: 'PRINCIPAL', label: 'Principal' },
@@ -163,10 +170,14 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   const { data: treatmentPlan, isLoading: planLoading } = useTreatmentPlan(encounterId);
   const { data: orders, isLoading: ordersLoading } = useMedicalOrders(encounterId);
   const createOrderMutation = useCreateMedicalOrder(encounterId);
+  const createDiagnosisMutation = useCreateDiagnosis(encounterId);
+  const createPlanMutation = useCreateTreatmentPlan(encounterId);
 
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [saveTimer, setSaveTimer] = useState<NodeJS.Timeout | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [diagnosisError, setDiagnosisError] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
 
   const [openDiagnosisModal, setOpenDiagnosisModal] = useState(false);
   const [editingDiagnosis, setEditingDiagnosis] = useState<any>(null);
@@ -174,7 +185,16 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   const [editingOrder, setEditingOrder] = useState<any>(null);
 
   const diagnosisForm = useForm<any>({ resolver: zodResolver(diagnosisSchema), mode: 'onChange' });
-  const planForm = useForm<any>({ resolver: zodResolver(treatmentPlanSchema), mode: 'onChange' });
+  const planForm = useForm<any>({
+    resolver: zodResolver(treatmentPlanSchema),
+    defaultValues: {
+      encounterId,
+      conduct: 'OUTPATIENT_TREATMENT',
+      therapeuticGoals: [],
+      prognosis: 'GOOD',
+    },
+    mode: 'onChange',
+  });
   const orderForm = useForm<any>({ resolver: zodResolver(medicalOrderSchema), mode: 'onChange' });
 
   const principalDiagnosisId = useWatch({
@@ -183,25 +203,51 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   })?.find((d: any) => d.isPrincipal)?.id;
 
   const onDiagnosisSubmit = async (data: any) => {
+    setDiagnosisError(null);
     try {
-      if (data.isPrincipal) {
-        const currentDiagnoses = diagnosisForm.getValues('diagnoses') || [];
-        const updated = currentDiagnoses.map((d: any) => ({ ...d, isPrincipal: d.id === data.id }));
-        diagnosisForm.setValue('diagnoses', updated);
-      }
+      // El backend espera `diagnosisType` (no `type`) y no usa `isPrincipal`.
+      const diagnosisType =
+        data.isPrincipal ? 'PRINCIPAL' : (data.type ?? 'SECUNDARIO');
+      await createDiagnosisMutation.mutateAsync({
+        encounterId,
+        cie10Code: data.cie10Code,
+        cie10Description: data.cie10Description || undefined,
+        diagnosisType,
+        certainty: data.certainty,
+      } as any);
       setLastSaved(new Date());
+      setOpenDiagnosisModal(false);
+      setEditingDiagnosis(null);
+      diagnosisForm.reset({
+        encounterId,
+        type: 'SECUNDARIO',
+        certainty: 'WORKING',
+        isPrincipal: false,
+      });
+      refetchDiag();
       onSave();
     } catch (err) {
       console.error('Error saving diagnosis:', err);
+      setDiagnosisError('No se pudo guardar el diagnóstico. Revisa los datos e intenta de nuevo.');
     }
   };
 
   const onPlanSubmit = async (data: any) => {
+    setPlanError(null);
     try {
+      await createPlanMutation.mutateAsync({
+        encounterId,
+        conduct: data.conduct,
+        therapeuticGoals: data.therapeuticGoals ?? [],
+        followupPlan: data.followupPlan || undefined,
+        reevaluationCriteria: data.reevaluationCriteria || undefined,
+        prognosis: data.prognosis,
+      } as any);
       setLastSaved(new Date());
       onSave();
     } catch (err) {
       console.error('Error saving treatment plan:', err);
+      setPlanError('No se pudo guardar el plan de manejo. Intenta nuevamente.');
     }
   };
 
@@ -241,9 +287,24 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
     return () => { sub1.unsubscribe(); sub2.unsubscribe(); sub3.unsubscribe(); };
   }, [diagnosisForm, planForm, orderForm, handleAutoSave]);
 
+  // Refleja en el formulario el plan ya guardado (y tras cada invalidación de caché).
+  useEffect(() => {
+    const plan: any = Array.isArray(treatmentPlan) ? treatmentPlan[0] : treatmentPlan;
+    if (!plan) return;
+    planForm.reset({
+      encounterId,
+      conduct: plan.conduct ?? 'OUTPATIENT_TREATMENT',
+      therapeuticGoals: plan.therapeuticGoals ?? plan.objectives ?? [],
+      followupPlan: plan.followupPlan ?? plan.followUpInstructions ?? '',
+      reevaluationCriteria: plan.reevaluationCriteria ?? '',
+      prognosis: plan.prognosis ?? 'GOOD',
+    });
+  }, [treatmentPlan, encounterId, planForm]);
+
   const handleCloseDiagnosisModal = () => {
     setOpenDiagnosisModal(false);
     setEditingDiagnosis(null);
+    setDiagnosisError(null);
     diagnosisForm.reset({ encounterId, type: 'SECUNDARIO', certainty: 'WORKING', isPrincipal: false });
   };
 
@@ -292,7 +353,11 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
           </h3>
           <button
             type="button"
-            onClick={() => { diagnosisForm.reset({ encounterId, type: 'SECUNDARIO', certainty: 'WORKING', isPrincipal: false }); setOpenDiagnosisModal(true); }}
+            onClick={() => {
+              setDiagnosisError(null);
+              diagnosisForm.reset({ encounterId, type: 'SECUNDARIO', certainty: 'WORKING', isPrincipal: false });
+              setOpenDiagnosisModal(true);
+            }}
             className="flex items-center gap-2 rounded-lg bg-medical-600 px-4 py-2 text-sm font-medium text-white hover:bg-medical-700"
           >
             <Plus className="w-4 h-4" /> Agregar Diagnóstico
@@ -300,10 +365,34 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
         </div>
 
         <div className="rounded-xl border border-neutral-200 bg-white divide-y divide-neutral-100">
-          {/* Placeholder for diagnosis list */}
-          <div className="p-4 text-center text-neutral-500">
-            Lista de diagnósticos (placeholder)
-          </div>
+          {diagLoading ? (
+            <div className="p-4 text-center text-neutral-500">Cargando diagnósticos...</div>
+          ) : Array.isArray(diagnoses) && diagnoses.length > 0 ? (
+            (diagnoses as any[]).map((d) => {
+              const dxType = d.diagnosisType ?? d.type ?? 'SECUNDARIO';
+              return (
+                <div key={d.id} className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <p className="font-medium text-neutral-800 truncate">
+                      {d.cie10Code}
+                      {d.cie10Description ? ` — ${d.cie10Description}` : ''}
+                    </p>
+                    <p className="text-sm text-neutral-500">
+                      {dxType}
+                      {d.certainty ? ` · ${d.certainty}` : ''}
+                    </p>
+                  </div>
+                  {dxType === 'PRINCIPAL' && (
+                    <span className="shrink-0 text-xs font-medium text-medical-700 bg-medical-50 px-2 py-1 rounded-full">
+                      Principal
+                    </span>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <div className="p-4 text-center text-neutral-500">No hay diagnósticos registrados.</div>
+          )}
         </div>
 
         {/* Diagnosis Modal: montado solo cuando está abierto (evita overlay
@@ -311,11 +400,12 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
         {openDiagnosisModal && (
           <DiagnosisModal
             form={diagnosisForm}
-            onSubmit={() => {}}
+            onSubmit={onDiagnosisSubmit}
             onClose={handleCloseDiagnosisModal}
-            isSubmitting={false}
+            isSubmitting={createDiagnosisMutation.isPending}
             editingDiagnosis={editingDiagnosis}
-            existingDiagnoses={[]}
+            existingDiagnoses={Array.isArray(diagnoses) ? diagnoses : []}
+            error={diagnosisError}
           />
         )}
       </CollapsibleSection>
@@ -373,6 +463,31 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
               className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-medical-500 resize-none"
               maxLength={2000}
             />
+          </div>
+
+          {planError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {planError}
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={planForm.handleSubmit(onPlanSubmit)}
+              disabled={createPlanMutation.isPending}
+              className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {createPlanMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Guardando...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" /> Guardar Plan
+                </>
+              )}
+            </button>
           </div>
         </div>
       </CollapsibleSection>
@@ -433,20 +548,21 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
 };
 
 // Placeholder modal components
-function DiagnosisModal({ form, onSubmit, onClose, isSubmitting, editingDiagnosis, existingDiagnoses }: {
+function DiagnosisModal({ form, onSubmit, onClose, isSubmitting, editingDiagnosis, existingDiagnoses, error }: {
   form: ReturnType<typeof useForm<any>>;
   onSubmit: (data: any) => void;
   onClose: () => void;
   isSubmitting: boolean;
   editingDiagnosis: any;
   existingDiagnoses: any[];
+  error?: string | null;
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-labelledby="diag-modal-title">
       <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
         <div className="sticky top-0 flex items-center justify-between border-b border-neutral-200 bg-white p-4 rounded-t-2xl">
           <h2 id="diag-modal-title" className="text-lg font-semibold text-neutral-800">Nuevo Diagnóstico</h2>
-          <button onClick={onClose} className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100" aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="p-2 rounded-lg text-neutral-500 hover:bg-neutral-100" aria-label="Cerrar">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -454,6 +570,9 @@ function DiagnosisModal({ form, onSubmit, onClose, isSubmitting, editingDiagnosi
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-1">Código CIE-10 *</label>
             <input {...form.register('cie10Code')} placeholder="K59.0, J18.9..." className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-medical-500" />
+            {form.formState.errors.cie10Code && (
+              <p className="mt-1 text-sm text-red-600">{form.formState.errors.cie10Code.message as string}</p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-1">Descripción CIE-10</label>
@@ -477,12 +596,30 @@ function DiagnosisModal({ form, onSubmit, onClose, isSubmitting, editingDiagnosi
             <input {...form.register('isPrincipal')} type="checkbox" id="isPrincipal" className="h-4 w-4 rounded border-neutral-300 text-medical-600 focus:ring-2 focus:ring-medical-500" />
             <label htmlFor="isPrincipal" className="text-sm text-neutral-700">Diagnóstico Principal (solo uno)</label>
           </div>
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+              {error}
+            </div>
+          )}
+
           <div className="sticky bottom-0 border-t border-neutral-200 bg-white p-4 rounded-b-2xl flex justify-end gap-3">
             <button type="button" onClick={onClose} className="flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50">
               <X className="w-4 h-4" /> Cancelar
             </button>
-            <button type="submit" disabled={false} className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700">
-              Guardar
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Guardando...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" /> Guardar
+                </>
+              )}
             </button>
           </div>
         </form>

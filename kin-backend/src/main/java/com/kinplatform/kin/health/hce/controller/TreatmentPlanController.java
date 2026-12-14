@@ -8,14 +8,13 @@ import com.kinplatform.kin.health.hce.service.TreatmentPlanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping({"/health/hce", "/medical/hce"})
@@ -27,21 +26,21 @@ public class TreatmentPlanController {
     private final TreatmentPlanService treatmentPlanService;
 
     @PostMapping("/encounters/{encounterId}/treatment-plan")
-    @Operation(summary = "Crear plan de tratamiento", description = "Registra el plan de tratamiento/conducta asociado al encuentro")
+    @Operation(
+            summary = "Crear plan de tratamiento",
+            description = "Registra el plan de tratamiento/conducta asociado al encuentro")
     public ResponseEntity<TreatmentPlanResponse> create(
-            @PathVariable UUID encounterId,
-            @Valid @RequestBody TreatmentPlanRequest request) {
+            @PathVariable UUID encounterId, @Valid @RequestBody TreatmentPlanRequest request) {
         CreateTreatmentPlanRequest internalRequest = CreateTreatmentPlanRequest.builder()
                 .encounterId(encounterId)
                 .conduct(TreatmentPlan.Conduct.valueOf(request.conduct()))
-                .therapeuticGoals(request.therapeuticGoals() != null
-                        ? request.therapeuticGoals().toArray(new String[0])
-                        : new String[0])
-                .followupPlan(null)
-                .reevaluationCriteria(null)
-                .prognosis(request.prognosis() != null
-                        ? TreatmentPlan.Prognosis.valueOf(request.prognosis())
-                        : null)
+                .therapeuticGoals(
+                        request.therapeuticGoals() != null
+                                ? request.therapeuticGoals().toArray(new String[0])
+                                : new String[0])
+                .followupPlan(request.followupPlan())
+                .reevaluationCriteria(request.reevaluationCriteria())
+                .prognosis(request.prognosis() != null ? TreatmentPlan.Prognosis.valueOf(request.prognosis()) : null)
                 .estimatedDuration(null)
                 .build();
         TreatmentPlanResponse response = treatmentPlanService.upsertPlan(encounterId, internalRequest);
@@ -49,9 +48,10 @@ public class TreatmentPlanController {
     }
 
     @GetMapping("/encounters/{encounterId}/treatment-plan")
-    @Operation(summary = "Listar planes de tratamiento por encuentro", description = "Retorna todos los planes de tratamiento del encuentro")
-    public ResponseEntity<List<TreatmentPlanResponse>> list(
-            @PathVariable UUID encounterId) {
+    @Operation(
+            summary = "Listar planes de tratamiento por encuentro",
+            description = "Retorna todos los planes de tratamiento del encuentro")
+    public ResponseEntity<List<TreatmentPlanResponse>> list(@PathVariable UUID encounterId) {
         List<TreatmentPlanResponse> responses = treatmentPlanService.getByEncounter(encounterId);
         return ResponseEntity.ok(responses);
     }
@@ -59,21 +59,17 @@ public class TreatmentPlanController {
     @PutMapping("/treatment-plans/{planId}")
     @Operation(summary = "Actualizar plan de tratamiento", description = "Actualiza campos del plan de tratamiento")
     public ResponseEntity<TreatmentPlanResponse> update(
-            @PathVariable UUID planId,
-            @Valid @RequestBody TreatmentPlanRequest request) {
+            @PathVariable UUID planId, @Valid @RequestBody TreatmentPlanRequest request) {
         CreateTreatmentPlanRequest internalRequest = CreateTreatmentPlanRequest.builder()
                 .encounterId(null)
-                .conduct(request.conduct() != null
-                        ? TreatmentPlan.Conduct.valueOf(request.conduct())
-                        : null)
-                .therapeuticGoals(request.therapeuticGoals() != null
-                        ? request.therapeuticGoals().toArray(new String[0])
-                        : null)
-                .followupPlan(null)
-                .reevaluationCriteria(null)
-                .prognosis(request.prognosis() != null
-                        ? TreatmentPlan.Prognosis.valueOf(request.prognosis())
-                        : null)
+                .conduct(request.conduct() != null ? TreatmentPlan.Conduct.valueOf(request.conduct()) : null)
+                .therapeuticGoals(
+                        request.therapeuticGoals() != null
+                                ? request.therapeuticGoals().toArray(new String[0])
+                                : null)
+                .followupPlan(request.followupPlan())
+                .reevaluationCriteria(request.reevaluationCriteria())
+                .prognosis(request.prognosis() != null ? TreatmentPlan.Prognosis.valueOf(request.prognosis()) : null)
                 .estimatedDuration(null)
                 .build();
         TreatmentPlanResponse response = treatmentPlanService.updatePlan(planId, internalRequest);

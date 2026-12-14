@@ -1,18 +1,17 @@
 package com.kinplatform.kin.health.hce.dto;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.kinplatform.kin.health.hce.entity.MedicalOrder.OrderType;
 import com.kinplatform.kin.health.hce.entity.MedicalOrder.Priority;
 import com.kinplatform.kin.health.hce.entity.MedicalOrder.Route;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-
 import java.util.Set;
 import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 class MedicalOrderRequestValidationTest {
 
@@ -87,7 +86,7 @@ class MedicalOrderRequestValidationTest {
     }
 
     @Test
-    void nullTreatmentPlanId_fails() {
+    void nullTreatmentPlanId_passes_becauseItIsResolvedFromEncounter() {
         CreateMedicalOrderRequest request = CreateMedicalOrderRequest.builder()
                 .treatmentPlanId(null)
                 .orderType(OrderType.MEDICATION)
@@ -96,8 +95,7 @@ class MedicalOrderRequestValidationTest {
 
         Set<ConstraintViolation<CreateMedicalOrderRequest>> violations = validator.validate(request);
 
-        assertThat(violations).hasSize(1);
-        assertThat(violations.iterator().next().getPropertyPath().toString()).isEqualTo("treatmentPlanId");
+        assertThat(violations).isEmpty();
     }
 
     @Test

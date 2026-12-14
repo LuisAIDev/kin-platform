@@ -18,7 +18,10 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class CreateMedicalOrderRequest {
 
-    @NotNull(message = "Treatment plan ID is required")
+    /**
+     * Opcional: si no se envía, el servicio lo resuelve por el encounter de la URL
+     * (y crea un plan vacío si aún no existe).
+     */
     private UUID treatmentPlanId;
 
     @NotNull(message = "Order type is required")

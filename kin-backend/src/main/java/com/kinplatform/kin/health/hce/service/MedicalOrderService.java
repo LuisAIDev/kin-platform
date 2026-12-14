@@ -74,10 +74,30 @@ public class MedicalOrderService {
 
         TreatmentPlan treatmentPlan = treatmentPlanRepository
                 .findFirstByEncounterIdOrderByUpdatedAtDesc(encounter.getId())
-                .orElseThrow(() -> new EntityNotFoundException("No treatment plan found for encounter"));
+                .orElseGet(() -> createEmptyPlan(encounter));
 
         request.setTreatmentPlanId(treatmentPlan.getId());
         return addOrder(request);
+    }
+
+    /**
+     * Un encuentro puede recibir órdenes médicas antes de que se haya guardado el
+     * plan de manejo. Para no bloquear la atención, creamos un plan mínimo
+     * (conducta OBSERVATION) que luego el médico puede completar.
+     */
+    private TreatmentPlan createEmptyPlan(Encounter encounter) {
+        User currentUser = AuthenticatedUsers.require(
+                userRepository, SecurityContextHolder.getContext().getAuthentication());
+
+        TreatmentPlan plan = TreatmentPlan.builder()
+                .encounterId(encounter.getId())
+                .patientId(encounter.getPatientId())
+                .physicianId(currentUser.getId())
+                .conduct(TreatmentPlan.Conduct.OBSERVATION)
+                .therapeuticGoals(new String[0])
+                .build();
+
+        return treatmentPlanRepository.saveAndFlush(plan);
     }
 
     @Transactional
