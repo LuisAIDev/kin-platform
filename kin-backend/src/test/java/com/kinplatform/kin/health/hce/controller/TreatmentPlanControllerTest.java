@@ -234,6 +234,48 @@ class TreatmentPlanControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "PHYSICIAN")
+    void upsertPlan_aliasPath_returns200() throws Exception {
+        TreatmentPlanRequest request = new TreatmentPlanRequest(
+                "OUTPATIENT_TREATMENT",
+                List.of("Controlar dolor"),
+                "GOOD"
+        );
+
+        TreatmentPlanResponse response = TreatmentPlanResponse.builder()
+                .id(planId)
+                .encounterId(encounterId)
+                .patientId(patientId)
+                .physicianId(physicianId)
+                .conduct(TreatmentPlan.Conduct.OUTPATIENT_TREATMENT)
+                .therapeuticGoals(new String[]{"Controlar dolor"})
+                .prognosis(TreatmentPlan.Prognosis.GOOD)
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .build();
+
+        when(treatmentPlanService.upsertPlan(eq(encounterId), any())).thenReturn(response);
+
+        mockMvc.perform(put("/health/hce/encounters/{encounterId}/plan", encounterId)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(planId.toString()))
+                .andExpect(jsonPath("$.conduct").value("OUTPATIENT_TREATMENT"));
+    }
+
+    @Test
+    @WithMockUser(roles = "PHYSICIAN")
+    void listPlans_aliasPath_returns200() throws Exception {
+        when(treatmentPlanService.getByEncounter(encounterId)).thenReturn(List.of());
+
+        mockMvc.perform(get("/health/hce/encounters/{encounterId}/plan", encounterId))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
     @WithMockUser(roles = "IPS_ADMIN")
     void createPlan_ipsAdminRole_allowed() throws Exception {
         TreatmentPlanRequest request = new TreatmentPlanRequest(

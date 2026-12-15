@@ -26,6 +26,7 @@ import {
   useCreateDiagnosis,
   useCreateTreatmentPlan,
 } from '@/lib/hce/hooks';
+import { useToast } from '@/components/ui/ToastProvider';
 
 const DIAGNOSIS_TYPES = [
   { value: 'PRINCIPAL', label: 'Principal' },
@@ -166,9 +167,10 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
   isDirty,
   className,
 }) => {
+  const { success, error: toastError } = useToast();
   const { data: diagnoses, isLoading: diagLoading, refetch: refetchDiag } = useDiagnoses(encounterId);
-  const { data: treatmentPlan, isLoading: planLoading } = useTreatmentPlan(encounterId);
-  const { data: orders, isLoading: ordersLoading } = useMedicalOrders(encounterId);
+  const { data: treatmentPlan } = useTreatmentPlan(encounterId);
+  const { data: orders, isLoading: ordersLoading, refetch: refetchOrders } = useMedicalOrders(encounterId);
   const createOrderMutation = useCreateMedicalOrder(encounterId);
   const createDiagnosisMutation = useCreateDiagnosis(encounterId);
   const createPlanMutation = useCreateTreatmentPlan(encounterId);
@@ -226,13 +228,16 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
       });
       refetchDiag();
       onSave();
+      success('Diagnóstico guardado correctamente.');
     } catch (err) {
       console.error('Error saving diagnosis:', err);
-      setDiagnosisError('No se pudo guardar el diagnóstico. Revisa los datos e intenta de nuevo.');
+      const message = 'No se pudo guardar el diagnóstico. Revisa los datos e intenta de nuevo.';
+      setDiagnosisError(message);
+      toastError(message);
     }
   };
 
-  const onPlanSubmit = async (data: any) => {
+  const persistPlan = async (data: any): Promise<boolean> => {
     setPlanError(null);
     try {
       await createPlanMutation.mutateAsync({
@@ -245,10 +250,27 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
       } as any);
       setLastSaved(new Date());
       onSave();
+      return true;
     } catch (err) {
       console.error('Error saving treatment plan:', err);
       setPlanError('No se pudo guardar el plan de manejo. Intenta nuevamente.');
+      return false;
     }
+  };
+
+  const onPlanSubmit = async (data: any) => {
+    const saved = await persistPlan(data);
+    if (saved) {
+      success('Plan de manejo guardado correctamente.');
+    } else {
+      toastError('No se pudo guardar el plan de manejo. Intenta nuevamente.');
+    }
+  };
+
+  const handleSavePlanClick = () => {
+    planForm.handleSubmit(onPlanSubmit, () => {
+      toastError('Revisa los campos obligatorios del plan de manejo.');
+    })();
   };
 
   const onOrderSubmit = async (data: any) => {
@@ -267,9 +289,12 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
       setEditingOrder(null);
       orderForm.reset({ encounterId, orderType: 'MEDICATION', priority: 'ROUTINE' });
       onSave();
+      success('Orden médica guardada correctamente.');
     } catch (err) {
       console.error('Error saving order:', err);
-      setOrderError('No se pudo guardar la orden médica. Intenta nuevamente.');
+      const message = 'No se pudo guardar la orden médica. Intenta nuevamente.';
+      setOrderError(message);
+      toastError(message);
     }
   };
 
@@ -334,14 +359,25 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
     setLastSaved(new Date());
   };
 
-  const handleSaveAll = () => {
-    setLastSaved(new Date());
-    onSave();
-  };
+  const handleSaveAll = async () => {
+    const planSaved = await new Promise<boolean>((resolve) => {
+      planForm.handleSubmit(
+        async (data) => resolve(await persistPlan(data)),
+        () => {
+          toastError('Revisa los campos obligatorios del plan de manejo.');
+          resolve(false);
+        },
+      )();
+    });
 
-  if (false) {
-    return null; // placeholder to satisfy TS
-  }
+    if (!planSaved) {
+      toastError('No se pudieron guardar los cambios. Corrige el plan de manejo e intenta de nuevo.');
+      return;
+    }
+
+    await Promise.all([refetchDiag(), refetchOrders()]);
+    success('Cambios guardados correctamente.');
+  };
 
   return (
     <div className={`space-y-6 ${className || ''}`}>
@@ -474,7 +510,7 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={planForm.handleSubmit(onPlanSubmit)}
+              onClick={handleSavePlanClick}
               disabled={createPlanMutation.isPending}
               className="flex items-center gap-2 rounded-lg bg-medical-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-medical-700 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -510,10 +546,56 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
         </div>
 
         <div className="rounded-xl border border-neutral-200 bg-white divide-y divide-neutral-100">
-          {/* Placeholder for orders list */}
-          <div className="p-4 text-center text-neutral-500">
-            Lista de órdenes (placeholder)
-          </div>
+          {ordersLoading ? (
+            <div className="p-4 text-center text-neutral-500">Cargando órdenes médicas...</div>
+          ) : Array.isArray(orders) && orders.length > 0 ? (
+            (orders as any[]).map((order) => {
+              const priority = ORDER_PRIORITIES.find((p) => p.value === order.priority);
+              const dose = [order.dose, order.doseUnit].filter(Boolean).join(' ');
+              return (
+                <div key={order.id} className="flex items-start justify-between gap-3 p-4">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium text-neutral-800">
+                        {getOrderTypeLabel(order.orderType)}
+                      </p>
+                      {order.priority && (
+                        <span
+                          className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                            priority?.color ?? 'bg-neutral-100 text-neutral-600'
+                          }`}
+                        >
+                          {getOrderPriorityLabel(order.priority)}
+                        </span>
+                      )}
+                      {order.status && (
+                        <span className="text-xs text-neutral-500">{order.status}</span>
+                      )}
+                    </div>
+                    {order.cupsCode && (
+                      <p className="text-sm text-neutral-600">
+                        CUPS: {order.cupsCode}
+                        {order.cupsDescription ? ` — ${order.cupsDescription}` : ''}
+                      </p>
+                    )}
+                    {(order.drugName || dose) && (
+                      <p className="text-sm text-neutral-600">
+                        {[order.drugName, dose].filter(Boolean).join(' · ')}
+                        {order.frequency ? ` · ${order.frequency}` : ''}
+                      </p>
+                    )}
+                    {order.instructions && (
+                      <p className="text-sm text-neutral-500">{order.instructions}</p>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="p-4 text-center text-neutral-500">
+              No hay órdenes médicas registradas.
+            </div>
+          )}
         </div>
 
         {/* Order Modal: solo se monta cuando está abierto para no dejar el
@@ -532,14 +614,23 @@ export const DiagnosisPlanStep: FC<DiagnosisPlanStepProps> = ({
 
       <div className="flex items-center justify-between pt-4">
         <div className="flex items-center gap-2 text-sm text-neutral-500">
-          <span>Placeholder - Save functionality</span>
+          <span>
+            {lastSaved
+              ? `Guardado a las ${lastSaved.toLocaleTimeString()}`
+              : 'Los cambios se guardan en el servidor'}
+          </span>
         </div>
         <button
           type="button"
-          onClick={() => setLastSaved(new Date())}
-          className="flex items-center gap-2 rounded-lg bg-medical-600 px-6 py-3 text-sm font-medium text-white hover:bg-medical-700"
+          onClick={handleSaveAll}
+          disabled={createPlanMutation.isPending}
+          className="flex items-center gap-2 rounded-lg bg-medical-600 px-6 py-3 text-sm font-medium text-white hover:bg-medical-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <Save className="w-4 h-4" />
+          {createPlanMutation.isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Save className="w-4 h-4" />
+          )}
           Guardar Todo
         </button>
       </div>

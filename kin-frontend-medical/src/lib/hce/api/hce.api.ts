@@ -3,7 +3,7 @@ import type { EncounterFormData, EncounterUpdateData } from '@/lib/hce/schemas/e
 import type { PatientIdentificationFormData } from '@/lib/hce/schemas/encounter.schema';
 import type { AnamnesisFormData } from '@/lib/hce/schemas/anamnesis.schema';
 import type { PhysicalExamFormData } from '@/lib/hce/schemas/physicalExam.schema';
-import type { DiagnosisFormData, TreatmentPlanFormData, MedicalOrderFormData } from '@/lib/hce/schemas/encounter.schema';
+import type { DiagnosisFormData, TreatmentPlanFormData, MedicalOrderFormData } from '@/lib/hce/schemas/diagnosisPlanStep.schema';
 import type { HistoryFormData } from '@/lib/hce/schemas/history.schema';
 
 export interface EncounterResponse {
@@ -107,23 +107,43 @@ export interface DiagnosisResponse {
 export interface TreatmentPlanResponse {
   id: string;
   encounterId: string;
+  patientId: string | null;
+  physicianId: string | null;
   conduct: string | null;
-  objectives: string | null;
-  followUpInstructions: string | null;
+  therapeuticGoals: string[] | null;
+  followupPlan: string | null;
+  reevaluationCriteria: string | null;
   prognosis: string | null;
-  referredTo: string | null;
-  referralReason: string | null;
+  estimatedDuration: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface MedicalOrderResponse {
   id: string;
+  treatmentPlanId: string | null;
   encounterId: string;
+  patientId: string | null;
+  physicianId: string | null;
   orderType: string;
-  description: string;
+  drugName: string | null;
+  dose: string | null;
+  doseUnit: string | null;
+  route: string | null;
   frequency: string | null;
-  duration: string | null;
+  durationDays: number | null;
+  cupsCode: string | null;
+  cupsDescription: string | null;
+  bodySite: string | null;
   priority: string | null;
-  notes: string | null;
+  status: string | null;
+  instructions: string | null;
+  orderedAt: string | null;
+  executedAt: string | null;
+  executedBy: string | null;
+  executionNotes: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface HistoryResponse {
@@ -193,14 +213,21 @@ export const hceApi = {
     medicalApi.put<DiagnosisResponse>(`/hce/diagnoses/${diagnosisId}/principal`, {}),
 
   // Treatment Plan
-  getTreatmentPlan: (encounterId: string) =>
-    medicalApi.get<TreatmentPlanResponse>(`/hce/encounters/${encounterId}/treatment-plan`),
+  // El backend responde una lista (0 o 1 plan por encuentro); normalizamos a
+  // `null` cuando el encuentro aún no tiene plan para simplificar el consumo.
+  getTreatmentPlan: async (encounterId: string): Promise<TreatmentPlanResponse | null> => {
+    const response = await medicalApi.get<TreatmentPlanResponse[] | TreatmentPlanResponse | null>(
+      `/hce/encounters/${encounterId}/plan`,
+    );
+    if (Array.isArray(response)) return response[0] ?? null;
+    return response ?? null;
+  },
 
   createTreatmentPlan: (encounterId: string, data: TreatmentPlanFormData) =>
-    medicalApi.post<TreatmentPlanResponse>(`/hce/encounters/${encounterId}/treatment-plan`, data),
+    medicalApi.post<TreatmentPlanResponse>(`/hce/encounters/${encounterId}/plan`, data),
 
   updateTreatmentPlan: (encounterId: string, data: TreatmentPlanFormData) =>
-    medicalApi.post<TreatmentPlanResponse>(`/hce/encounters/${encounterId}/treatment-plan`, data),
+    medicalApi.put<TreatmentPlanResponse>(`/hce/encounters/${encounterId}/plan`, data),
 
   // Medical Orders
   getMedicalOrders: (encounterId: string) =>

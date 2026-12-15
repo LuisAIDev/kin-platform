@@ -25,10 +25,10 @@ public class TreatmentPlanController {
 
     private final TreatmentPlanService treatmentPlanService;
 
-    @PostMapping("/encounters/{encounterId}/treatment-plan")
+    @PostMapping({"/encounters/{encounterId}/treatment-plan", "/encounters/{encounterId}/plan"})
     @Operation(
             summary = "Crear plan de tratamiento",
-            description = "Registra el plan de tratamiento/conducta asociado al encuentro")
+            description = "Registra el plan de tratamiento/conducta asociado al encuentro (upsert)")
     public ResponseEntity<TreatmentPlanResponse> create(
             @PathVariable UUID encounterId, @Valid @RequestBody TreatmentPlanRequest request) {
         CreateTreatmentPlanRequest internalRequest = CreateTreatmentPlanRequest.builder()
@@ -47,7 +47,29 @@ public class TreatmentPlanController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @GetMapping("/encounters/{encounterId}/treatment-plan")
+    @PutMapping({"/encounters/{encounterId}/treatment-plan", "/encounters/{encounterId}/plan"})
+    @Operation(
+            summary = "Guardar plan de tratamiento del encuentro",
+            description = "Crea o actualiza (upsert) el plan de tratamiento del encuentro")
+    public ResponseEntity<TreatmentPlanResponse> upsert(
+            @PathVariable UUID encounterId, @Valid @RequestBody TreatmentPlanRequest request) {
+        CreateTreatmentPlanRequest internalRequest = CreateTreatmentPlanRequest.builder()
+                .encounterId(encounterId)
+                .conduct(request.conduct() != null ? TreatmentPlan.Conduct.valueOf(request.conduct()) : null)
+                .therapeuticGoals(
+                        request.therapeuticGoals() != null
+                                ? request.therapeuticGoals().toArray(new String[0])
+                                : null)
+                .followupPlan(request.followupPlan())
+                .reevaluationCriteria(request.reevaluationCriteria())
+                .prognosis(request.prognosis() != null ? TreatmentPlan.Prognosis.valueOf(request.prognosis()) : null)
+                .estimatedDuration(null)
+                .build();
+        TreatmentPlanResponse response = treatmentPlanService.upsertPlan(encounterId, internalRequest);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping({"/encounters/{encounterId}/treatment-plan", "/encounters/{encounterId}/plan"})
     @Operation(
             summary = "Listar planes de tratamiento por encuentro",
             description = "Retorna todos los planes de tratamiento del encuentro")

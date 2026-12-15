@@ -1,17 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import ToastProvider from '@/components/ui/ToastProvider';
 import { DiagnosisPlanStep } from './DiagnosisPlanStep';
 
-const { mutateAsync, createDiagnosis, createPlan } = vi.hoisted(() => ({
+const { mutateAsync, createDiagnosis, createPlan, ordersState } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   createDiagnosis: vi.fn(),
   createPlan: vi.fn(),
+  ordersState: { data: [] as unknown[], isLoading: false },
 }));
 
 vi.mock('@/lib/hce/hooks', () => ({
   useDiagnoses: () => ({ data: [], isLoading: false, refetch: vi.fn() }),
   useTreatmentPlan: () => ({ data: null, isLoading: false }),
-  useMedicalOrders: () => ({ data: [], isLoading: false }),
+  useMedicalOrders: () => ({ data: ordersState.data, isLoading: ordersState.isLoading, refetch: vi.fn() }),
   useCreateMedicalOrder: () => ({ mutateAsync, isPending: false }),
   useCreateDiagnosis: () => ({ mutateAsync: createDiagnosis, isPending: false }),
   useCreateTreatmentPlan: () => ({ mutateAsync: createPlan, isPending: false }),
@@ -23,6 +25,10 @@ const props = {
   isDirty: false,
 };
 
+function render(ui: React.ReactElement) {
+  return rtlRender(<ToastProvider>{ui}</ToastProvider>);
+}
+
 describe('DiagnosisPlanStep - Nueva Orden Médica', () => {
   beforeEach(() => {
     mutateAsync.mockReset();
@@ -31,6 +37,8 @@ describe('DiagnosisPlanStep - Nueva Orden Médica', () => {
     createDiagnosis.mockResolvedValue({});
     createPlan.mockReset();
     createPlan.mockResolvedValue({});
+    ordersState.data = [];
+    ordersState.isLoading = false;
   });
 
   it('no deja el overlay montado cuando el modal está cerrado', () => {
@@ -106,5 +114,39 @@ describe('DiagnosisPlanStep - Nueva Orden Médica', () => {
       conduct: 'OUTPATIENT_TREATMENT',
       prognosis: 'GOOD',
     });
+  });
+
+  it('guarda el plan desde "Guardar Todo" y muestra toast de éxito', async () => {
+    render(<DiagnosisPlanStep {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Todo/ }));
+
+    await waitFor(() => {
+      expect(createPlan).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Cambios guardados correctamente.')).toBeInTheDocument();
+    });
+  });
+
+  it('renderiza las órdenes existentes en lugar del placeholder', () => {
+    ordersState.data = [
+      {
+        id: 'o1',
+        encounterId: props.encounterId,
+        orderType: 'LAB_EXAM',
+        cupsCode: '890201',
+        cupsDescription: 'Hemograma',
+        priority: 'URGENT',
+        instructions: 'En ayunas',
+        status: 'ORDERED',
+      },
+    ];
+
+    render(<DiagnosisPlanStep {...props} />);
+
+    expect(screen.getByText('Examen de Laboratorio')).toBeInTheDocument();
+    expect(screen.getByText(/CUPS: 890201/)).toBeInTheDocument();
+    expect(screen.getByText('En ayunas')).toBeInTheDocument();
+    expect(screen.getByText('Urgente')).toBeInTheDocument();
+    expect(screen.queryByText('Lista de órdenes (placeholder)')).not.toBeInTheDocument();
   });
 });
