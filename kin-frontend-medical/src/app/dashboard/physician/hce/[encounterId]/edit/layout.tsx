@@ -12,6 +12,7 @@ import { IllnessStep } from './components/IllnessStep';
 import { HistoryStep } from './components/HistoryStep';
 import { PhysicalExamStep } from './components/PhysicalExamStep';
 import { DiagnosisPlanStep } from './components/DiagnosisPlanStep';
+import { ClosingStepContainer } from './components/ClosingStepContainer';
 import { WIZARD_STEPS, type WizardStepId, STEP_ORDER } from './components/wizardSteps';
 import { useEncounter } from '@/lib/hce/hooks/useEncounter';
 import type { EncounterFormData } from '@/lib/hce/schemas/encounter.schema';
@@ -23,7 +24,7 @@ const STEP_COMPONENTS: Record<WizardStepId, React.ComponentType<any>> = {
   history: HistoryStep,
   physicalExam: PhysicalExamStep,
   diagnosisPlan: DiagnosisPlanStep,
-  closing: () => <div className="p-6 text-center text-neutral-500">Paso 7 - Cierre (pendiente)</div>,
+  closing: ClosingStepContainer,
 };
 
 export function WizardLayout() {
@@ -71,20 +72,18 @@ export function WizardLayout() {
   }, []);
 
   const handlePrevious = useCallback(() => {
-    if (currentStepIndex > 0) {
-      setCurrentStepIndex((prev) => prev - 1);
-    }
+    setCurrentStepIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
   const handleFinish = useCallback(async () => {
     setIsSaving(true);
     try {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      router.push(`/dashboard/physician/hce/${resolvedEncounterId}`);
+      router.push('/dashboard/physician');
     } finally {
       setIsSaving(false);
     }
-  }, [resolvedEncounterId, router]);
+  }, [router]);
 
   const handleFormChange = useCallback(() => {
     setHasUnsavedChanges(true);
@@ -176,6 +175,7 @@ export function WizardLayout() {
           isSubmitting={isSaving}
           canProceed={canProceed(currentStepId)}
           isLastStep={isLastStep}
+          showFinish={currentStepId !== 'closing'}
         />
       </main>
     </div>

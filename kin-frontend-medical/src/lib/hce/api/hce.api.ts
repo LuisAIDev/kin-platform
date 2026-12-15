@@ -97,11 +97,16 @@ export interface PhysicalExamResponse {
 export interface DiagnosisResponse {
   id: string;
   encounterId: string;
+  patientId?: string | null;
+  physicianId?: string | null;
   cie10Code: string;
   cie10Description: string | null;
-  type: string;
+  /** El backend devuelve `diagnosisType`; `type` se conserva por compatibilidad. */
+  diagnosisType?: string;
+  type?: string;
   certainty: string;
-  isPrincipal: boolean;
+  isPrincipal?: boolean;
+  status?: string | null;
 }
 
 export interface TreatmentPlanResponse {

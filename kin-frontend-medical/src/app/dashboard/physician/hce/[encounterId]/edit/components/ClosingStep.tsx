@@ -162,7 +162,7 @@ export const ClosingStep: FC<ClosingStepProps> = ({
     try {
       await onCloseEncounter();
       setLastSaved(new Date());
-      router.push(`/dashboard/physician/hce/${encounterId}`);
+      router.push('/dashboard/physician');
     } catch (err) {
       console.error('Error closing encounter:', err);
     } finally {
